@@ -61,7 +61,7 @@ const LANGKAH: { judul: string; sub: string; fields: Field[] }[] = [
   {
     judul: "Kenalan dulu",
     sub: "Data diri untuk pendataan member.",
-    fields: ["name", "nickname", "birthPlace", "birthDate", "age", "gender", "religion", "maritalStatus", "address", "district", "city", "province", "job"],
+    fields: ["phone", "name", "nickname", "birthPlace", "birthDate", "age", "gender", "religion", "maritalStatus", "address", "district", "city", "province", "job"],
   },
   {
     judul: "Soal air",
@@ -70,8 +70,8 @@ const LANGKAH: { judul: string; sub: string; fields: Field[] }[] = [
   },
   {
     judul: "Terakhir",
-    sub: "Kontak dan alasanmu ingin bergabung.",
-    fields: ["knowFrom", "reason", "phone", "admin"],
+    sub: "Alasanmu ingin bergabung dan admin yang mengoordinasi.",
+    fields: ["knowFrom", "reason", "admin"],
   },
 ];
 
@@ -82,6 +82,37 @@ export function FormDaftar() {
   const [error, setError] = useState("");
   const [sukses, setSukses] = useState<Sukses | null>(null);
   const grupWa = useGrupWa();
+  const [nomorInfo, setNomorInfo] = useState("");
+  const [cekBusy, setCekBusy] = useState(false);
+
+  /** Mengembalikan true kalau nomor sudah terdata (dan menampilkan arahannya). */
+  async function cekNomor(nomor: string): Promise<boolean> {
+    if (nomor.replace(/\D/g, "").length < 8) return false;
+    setCekBusy(true);
+    try {
+      const r = await fetch("/api/public/cek-hp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: nomor.trim() }),
+      });
+      const d = await r.json();
+      const pesan: Record<string, string> = {
+        member:
+          "Nomor ini sudah terdata sebagai MEMBER MSS, jadi tidak perlu mendaftar lagi. Langsung ngelist lewat link jadwal di grup. Kalau QR kamu hilang atau datamu perlu dikoreksi, kabari pengurus.",
+        calon:
+          "Nomor ini sudah terdaftar sebagai calon member dan sedang menunggu verifikasi pengurus. Tidak perlu mendaftar lagi.",
+        pelatih: "Nomor ini sudah terdata sebagai relawan pelatih MSS, jadi tidak perlu mendaftar sebagai calon member.",
+        dihapus: "Nomor ini sudah pernah terdata. Kabari pengurus untuk mengaktifkannya kembali.",
+      };
+      const info = r.ok && d.status ? (pesan[d.status] ?? "") : "";
+      setNomorInfo(info);
+      return Boolean(info);
+    } catch {
+      return false; // gagal cek tidak boleh menghalangi pendaftaran; server tetap menolak nomor ganda
+    } finally {
+      setCekBusy(false);
+    }
+  }
 
   const set = (k: Field, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -103,6 +134,7 @@ export function FormDaftar() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (step === 0 && (await cekNomor(form.phone))) return;
     if (step < LANGKAH.length - 1) {
       setStep((s) => s + 1);
       window.scrollTo({ top: document.getElementById("form-daftar")?.offsetTop ?? 0, behavior: "smooth" });
@@ -180,6 +212,25 @@ export function FormDaftar() {
 
         {step === 0 && (
           <>
+            <div>
+              <Teks
+                label="No. WhatsApp aktif"
+                value={form.phone}
+                onChange={(v) => {
+                  set("phone", v);
+                  setNomorInfo("");
+                }}
+                onBlur={() => cekNomor(form.phone)}
+                inputMode="tel"
+                placeholder="08123456xxxx"
+                hint="Dicek dulu apakah nomor ini sudah terdata. Dipakai pengurus untuk konfirmasi dan info latihan."
+              />
+              {nomorInfo && (
+                <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  {nomorInfo}
+                </p>
+              )}
+            </div>
             <Teks label="Nama lengkap" value={form.name} onChange={(v) => set("name", v)} />
             <Teks
               label="Nama panggilan"
@@ -292,14 +343,6 @@ export function FormDaftar() {
               onChange={(v) => set("reason", v)}
               area
             />
-            <Teks
-              label="No. WhatsApp aktif"
-              value={form.phone}
-              onChange={(v) => set("phone", v)}
-              inputMode="tel"
-              placeholder="08123456xxxx"
-              hint="Dipakai pengurus untuk konfirmasi dan info latihan."
-            />
             <div>
               <label className="label" htmlFor="adm">
                 Pilih admin koordinasi
@@ -334,7 +377,7 @@ export function FormDaftar() {
               ← Kembali
             </button>
           )}
-          <button disabled={busy || !terisi} className="btn btn-primary ml-auto px-6">
+          <button disabled={busy || cekBusy || Boolean(nomorInfo) || !terisi} className="btn btn-primary ml-auto px-6">
             {busy
               ? "Mengirim…"
               : step < LANGKAH.length - 1
@@ -453,6 +496,7 @@ function Teks({
   hint,
   area,
   type,
+  onBlur,
 }: {
   label: string;
   value: string;
@@ -462,6 +506,7 @@ function Teks({
   hint?: string;
   area?: boolean;
   type?: string;
+  onBlur?: () => void;
 }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
@@ -487,6 +532,7 @@ function Teks({
           placeholder={placeholder}
           inputMode={inputMode}
           type={type}
+          onBlur={onBlur}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
