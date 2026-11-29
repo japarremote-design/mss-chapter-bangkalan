@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { createUniqueCode, resetIndeksNama } from "@/lib/data";
 import { preflight, withCors } from "@/lib/cors";
+import { getSettings } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,9 @@ export async function POST(req: Request) {
       throw new HttpError(403, "Pendaftaran online sedang ditutup.");
     }
 
+    if ((await getSettings()).daftarCalonDitutup) {
+      throw new HttpError(403, "Pendaftaran calon member sedang ditutup sementara.");
+    }
     const body = await req.json();
 
     const name = teks(body.name ?? body.nama);

@@ -12,6 +12,8 @@ export type Settings = {
   pesanCatatan: string;
   /** HTM yang otomatis terisi saat membuat sesi baru. */
   htmDefault: string;
+  /** true = formulir calon member ditutup sementara (default: ditutup). */
+  daftarCalonDitutup: boolean;
 };
 
 export const PESAN_PEMBUKA_DEFAULT = `Assalamu'alaikum, semangat pagi bunda2 semua☀
@@ -33,6 +35,7 @@ const KOSONG: Settings = {
   pesanPembuka: "",
   pesanCatatan: "",
   htmDefault: "",
+  daftarCalonDitutup: true,
 };
 
 /**
@@ -47,6 +50,7 @@ export async function getSettings(): Promise<Settings> {
     pesanPembuka: PESAN_PEMBUKA_DEFAULT,
     pesanCatatan: PESAN_CATATAN_DEFAULT,
     htmDefault: "10000 + Infaq Terbaik",
+    daftarCalonDitutup: true,
   };
 
   try {
@@ -59,6 +63,8 @@ export async function getSettings(): Promise<Settings> {
       pesanPembuka: (d.pesanPembuka ?? "").trim() || fallback.pesanPembuka,
       pesanCatatan: (d.pesanCatatan ?? "").trim() || fallback.pesanCatatan,
       htmDefault: (d.htmDefault ?? "").trim() || fallback.htmDefault,
+      daftarCalonDitutup:
+        typeof d.daftarCalonDitutup === "boolean" ? d.daftarCalonDitutup : fallback.daftarCalonDitutup,
     };
   } catch {
     return fallback;
@@ -76,6 +82,7 @@ export async function saveSettings(patch: Partial<Settings>, by: string): Promis
   ] as const) {
     bersih[k] = String(patch[k] ?? "").trim();
   }
+  bersih.daftarCalonDitutup = patch.daftarCalonDitutup !== false;
   await adminDb()
     .collection("config")
     .doc("umum")

@@ -9,6 +9,10 @@ export type GrupWa = {
   pesanPembuka: string;
   pesanCatatan: string;
   htmDefault: string;
+  /** true = formulir calon member ditutup. */
+  daftarCalonDitutup: boolean;
+  /** false selama pengaturan dari server belum selesai dimuat. */
+  siap: boolean;
 };
 
 /**
@@ -22,6 +26,8 @@ export function useGrupWa(): GrupWa {
     pesanPembuka: "",
     pesanCatatan: "",
     htmDefault: "10000 + Infaq Terbaik",
+    daftarCalonDitutup: false,
+    siap: false,
   });
 
   useEffect(() => {
@@ -34,9 +40,11 @@ export function useGrupWa(): GrupWa {
           pesanPembuka: d.pesanPembuka ?? "",
           pesanCatatan: d.pesanCatatan ?? "",
           htmDefault: d.htmDefault ?? "10000 + Infaq Terbaik",
+          daftarCalonDitutup: d.daftarCalonDitutup === true,
+          siap: true,
         })
       )
-      .catch(() => {});
+      .catch(() => setGrup((g) => ({ ...g, siap: true })));
   }, []);
 
   return grup;

@@ -14,6 +14,7 @@ export async function GET() {
       pesanPembuka: s.pesanPembuka,
       pesanCatatan: s.pesanCatatan,
       htmDefault: s.htmDefault,
+      daftarCalonDitutup: s.daftarCalonDitutup,
     });
   } catch (err) {
     return errorResponse(err);

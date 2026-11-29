@@ -34,6 +34,7 @@ export async function POST(req: Request) {
         pesanPembuka: String(body.pesanPembuka ?? ""),
         pesanCatatan: String(body.pesanCatatan ?? ""),
         htmDefault: String(body.htmDefault ?? ""),
+        daftarCalonDitutup: body.daftarCalonDitutup !== false,
       },
       admin.email
     );

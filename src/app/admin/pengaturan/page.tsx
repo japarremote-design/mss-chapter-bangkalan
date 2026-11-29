@@ -18,6 +18,7 @@ type Settings = {
   pesanPembuka: string;
   pesanCatatan: string;
   htmDefault: string;
+  daftarCalonDitutup: boolean;
 };
 
 function Pengaturan() {
@@ -28,6 +29,7 @@ function Pengaturan() {
     pesanPembuka: "",
     pesanCatatan: "",
     htmDefault: "",
+    daftarCalonDitutup: true,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -84,6 +86,25 @@ function Pengaturan() {
       </div>
 
       <form onSubmit={simpan} className="panel space-y-4 p-4">
+        <div className="rounded-lg border border-[var(--line)] p-3">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={form.daftarCalonDitutup}
+              onChange={(e) => setForm({ ...form, daftarCalonDitutup: e.target.checked })}
+            />
+            <span>
+              <span className="font-semibold">Tutup pendaftaran calon member</span>
+              <span className="mt-1 block text-xs text-[var(--muted)]">
+                Dicentang = formulir di beranda dan halaman daftar diganti pemberitahuan, dan
+                pendaftaran baru ditolak. Hilangkan centang untuk membuka lagi. Klik Simpan
+                setelah mengubah.
+              </span>
+            </span>
+          </label>
+        </div>
+
         <div>
           <label className="label" htmlFor="calon">
             Grup calon member

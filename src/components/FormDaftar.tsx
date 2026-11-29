@@ -134,6 +134,21 @@ export function FormDaftar() {
 
   if (sukses) return <Selesai sukses={sukses} />;
 
+  if (!grupWa.siap) {
+    return <div className="panel p-8 text-center text-sm text-[var(--muted)]">Memuat…</div>;
+  }
+  if (grupWa.daftarCalonDitutup) {
+    return (
+      <div className="panel p-6 text-center">
+        <p className="text-base font-bold">Pendaftaran calon member sedang ditutup</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Formulir ini dibuka lagi saat ada gelombang pendaftaran baru. Sudah lama ikut latihan MSS?
+          Gunakan link pendataan ulang yang dibagikan pengurus, bukan formulir ini.
+        </p>
+      </div>
+    );
+  }
+
   const l = LANGKAH[step];
 
   return (
