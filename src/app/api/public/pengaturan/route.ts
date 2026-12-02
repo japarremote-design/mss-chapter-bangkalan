@@ -15,7 +15,7 @@ export async function GET() {
       pesanCatatan: s.pesanCatatan,
       htmDefault: s.htmDefault,
       daftarCalonDitutup: s.daftarCalonDitutup,
-    });
+    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });
   } catch (err) {
     return errorResponse(err);
   }

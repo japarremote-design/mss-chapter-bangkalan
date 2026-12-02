@@ -7,7 +7,8 @@ import { FormDaftar } from "@/components/FormDaftar";
 import { FabWa } from "@/components/FabWa";
 import type { Schedule } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+// Cache halaman 2 menit: kunjungan ramai tidak membaca Firestore tiap kali.
+export const revalidate = 120;
 
 export default async function Home() {
   let schedules: Schedule[] = [];

@@ -82,8 +82,9 @@ function Ikut() {
     [weekId, token]
   );
 
-  const muatSesi = useCallback(() => {
-    fetch(`/api/public/week/${weekId}?k=${encodeURIComponent(token)}`)
+  const muatSesi = useCallback((segar = false) => {
+    // segar: lewati cache edge (setelah aksi sendiri, supaya nama langsung terlihat).
+    fetch(`/api/public/week/${weekId}?k=${encodeURIComponent(token)}${segar ? `&t=${Date.now()}` : ""}`)
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
@@ -162,7 +163,7 @@ function Ikut() {
       );
     } catch (err) {
       setError((err as Error).message);
-      muatSesi();
+      muatSesi(true);
     } finally {
       setBusyId("");
     }

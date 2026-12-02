@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError, requireAdmin } from "@/lib/auth";
-import { listRsvp, sessionFromDoc } from "@/lib/data";
+import { listRsvp, sessionFromDoc, sesiSig } from "@/lib/data";
 import { currentToken, linkToken, TOKEN_WINDOW_MS } from "@/lib/token";
 import type { AttendanceRecord } from "@/lib/types";
 
@@ -15,6 +15,19 @@ export async function GET(req: Request, { params }: Ctx) {
     await requireAdmin(req);
     const { id } = await params;
     const ref = adminDb().collection("sessions").doc(id);
+
+    if (new URL(req.url).searchParams.get("ringan") === "1") {
+      const s = await ref.get();
+      if (!s.exists) throw new HttpError(404, "Sesi tidak ditemukan.");
+      return Response.json({
+        sig: sesiSig(s),
+        session: sessionFromDoc(s),
+        token: currentToken(id),
+        relawanToken: linkToken(id),
+        tokenWindowMs: TOKEN_WINDOW_MS,
+      });
+    }
+
     const [snap, attendance, rsvp] = await Promise.all([
       ref.get(),
       ref.collection("attendance").orderBy("at", "desc").get(),
@@ -29,6 +42,7 @@ export async function GET(req: Request, { params }: Ctx) {
       token: currentToken(id),
       relawanToken: linkToken(id),
       tokenWindowMs: TOKEN_WINDOW_MS,
+      sig: sesiSig(snap),
     });
   } catch (err) {
     return errorResponse(err);

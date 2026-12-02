@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { Qr } from "@/components/Qr";
 import { useAdmin } from "@/components/useAdmin";
@@ -34,19 +34,51 @@ function Detail() {
 
   useEffect(() => setOrigin(window.location.origin), []);
 
+  const sigRef = useRef("");
+
   const load = useCallback(() => {
     if (!user) return;
-    api<Payload>(`/api/admin/sessions/${id}`)
-      .then(setData)
+    api<Payload & { sig?: string }>(`/api/admin/sessions/${id}`)
+      .then((d) => {
+        sigRef.current = d.sig ?? "";
+        setData(d);
+      })
       .catch((e) => setError(e.message));
   }, [user, api, id]);
 
-  // Refresh token QR + daftar hadir tiap 10 detik.
+  // Polling ringan (1 baca): token QR + tanda perubahan. Daftar penuh hanya
+  // dimuat ulang kalau ada yang berubah. Berhenti saat tab tidak terlihat.
+  const tick = useCallback(() => {
+    if (!user || document.hidden) return;
+    api<Partial<Payload> & { sig?: string }>(`/api/admin/sessions/${id}?ringan=1`)
+      .then((d) => {
+        if (d.sig !== sigRef.current) return load();
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                session: d.session ?? prev.session,
+                token: d.token ?? prev.token,
+                relawanToken: d.relawanToken ?? prev.relawanToken,
+              }
+            : prev
+        );
+      })
+      .catch((e) => setError(e.message));
+  }, [user, api, id, load]);
+
   useEffect(() => {
     load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
-  }, [load]);
+    const t = setInterval(tick, 10_000);
+    const onVis = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [load, tick]);
 
   function unduhCsv() {
     if (!data) return;

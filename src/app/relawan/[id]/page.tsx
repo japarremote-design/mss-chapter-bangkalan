@@ -13,6 +13,7 @@ type Payload = {
   attendance: AttendanceRecord[];
   rsvp: RsvpEntry[];
   token: string;
+  sig?: string;
 };
 type Hasil = { tone: "ok" | "warn" | "err"; text: string; forceCode?: string };
 
@@ -48,21 +49,52 @@ function Relawan() {
 
   useEffect(() => setOrigin(window.location.origin), []);
 
-  const load = useCallback(() => {
-    fetch(`/api/public/relawan/${id}?k=${encodeURIComponent(k)}`)
+  const sigRef = useRef("");
+
+  // Muat penuh (daftar hadir + ikut) — mahal, hanya kalau ada perubahan.
+  const muatPenuh = useCallback(() => {
+    return fetch(`/api/public/relawan/${id}?k=${encodeURIComponent(k)}`)
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
+        sigRef.current = d.sig ?? "";
         setData(d);
       })
       .catch((e) => setError(e.message));
   }, [id, k]);
 
+  // Polling ringan (1 baca): token QR + tanda perubahan. Daftar penuh hanya
+  // dimuat ulang kalau tandanya berubah. Berhenti saat tab tidak terlihat.
+  const tick = useCallback(async () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    try {
+      const r = await fetch(`/api/public/relawan/${id}?k=${encodeURIComponent(k)}&ringan=1`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      if (d.sig !== sigRef.current) {
+        await muatPenuh();
+      } else {
+        setData((prev) =>
+          prev ? { ...prev, session: d.session, waktu: d.waktu, token: d.token } : prev
+        );
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [id, k, muatPenuh]);
+
   useEffect(() => {
-    load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
-  }, [load]);
+    muatPenuh();
+    const t = setInterval(tick, 10_000);
+    const onVis = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [muatPenuh, tick]);
 
   const kirim = useCallback(
     async (code: string, force = false) => {
@@ -90,7 +122,7 @@ function Relawan() {
               : `${d.member.name} tercatat hadir.`,
           });
           notifPresensiSukses(d.member.name);
-          load();
+          muatPenuh();
         }
       } catch (err) {
         const text = (err as Error).message;
@@ -108,7 +140,7 @@ function Relawan() {
         notifGagal();
       }
     },
-    [id, k, load]
+    [id, k, muatPenuh]
   );
 
   useEffect(() => {

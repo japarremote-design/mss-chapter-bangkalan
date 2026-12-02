@@ -53,7 +53,10 @@ export async function GET(req: Request, { params }: Ctx) {
       }))
     );
 
-    return Response.json({ week: { id: week.id, label: week.label, open: week.open }, sessions });
+    return Response.json(
+      { week: { id: week.id, label: week.label, open: week.open }, sessions },
+      { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+    );
   } catch (err) {
     return errorResponse(err);
   }

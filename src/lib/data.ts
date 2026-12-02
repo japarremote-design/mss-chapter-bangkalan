@@ -157,12 +157,18 @@ export async function recordAttendancePelatih(opts: {
       peran: "pelatih",
     };
     tx.set(recordRef, record);
+    tx.update(sessionRef, { pelatihCount: FieldValue.increment(1) });
     tx.update(pelatihRef, {
       attendanceCount: FieldValue.increment(1),
       lastAttendedAt: now,
     });
     return { record, alreadyIn: false };
   });
+}
+
+/** Tanda perubahan murah: berubah kalau ada yang ngelist/hadir/batal. Dipakai polling ringan. */
+export function sesiSig(doc: FirebaseFirestore.DocumentSnapshot): string {
+  return `${doc.get("attendeeCount") ?? 0}-${doc.get("rsvpCount") ?? 0}-${doc.get("pelatihCount") ?? 0}`;
 }
 
 export function memberFromDoc(
@@ -439,7 +445,7 @@ export async function recordAttendance(opts: {
  * lalu disaring di memori. Supaya tiap ketikan tidak membaca ratusan dokumen,
  * hasilnya ditahan sebentar di memori server.
  */
-const INDEKS_UMUR_MS = 60_000;
+const INDEKS_UMUR_MS = 300_000;
 type BarisIndeks = {
   id: string;
   name: string;

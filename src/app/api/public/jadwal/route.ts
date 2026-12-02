@@ -23,7 +23,10 @@ export async function GET(req: Request) {
       "Lokasi Kolam": s.pool,
       Status: s.status,
     }));
-    return withCors(req, Response.json(legacy));
+    return withCors(
+      req,
+      Response.json(legacy, { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } })
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Gagal memuat jadwal.";
     return withCors(req, Response.json({ error: message }, { status: 500 }));

@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
-import { listRsvp, sessionFromDoc } from "@/lib/data";
+import { listRsvp, sessionFromDoc, sesiSig } from "@/lib/data";
 import { currentToken, verifyLinkToken } from "@/lib/token";
 import { cekWaktuPresensi } from "@/lib/waktu";
 import type { AttendanceRecord } from "@/lib/types";
@@ -21,6 +21,21 @@ export async function GET(req: Request, { params }: Ctx) {
     if (!verifyLinkToken(id, k)) throw new HttpError(401, "Link relawan pelatih tidak valid.");
 
     const ref = adminDb().collection("sessions").doc(id);
+
+    // Polling ringan: hanya 1 baca dokumen sesi (token QR + tanda perubahan).
+    if (new URL(req.url).searchParams.get("ringan") === "1") {
+      const s = await ref.get();
+      if (!s.exists || s.get("deletedAt")) throw new HttpError(404, "Sesi tidak ditemukan.");
+      const sesi = sessionFromDoc(s);
+      const w = cekWaktuPresensi(sesi.date, sesi.startTime ?? "");
+      return Response.json({
+        sig: sesiSig(s),
+        session: sesi,
+        waktu: w.boleh ? { boleh: true } : { boleh: false, pesan: w.pesan },
+        token: currentToken(id),
+      });
+    }
+
     const [snap, attendance, rsvp] = await Promise.all([
       ref.get(),
       ref.collection("attendance").orderBy("at", "desc").get(),
@@ -37,6 +52,7 @@ export async function GET(req: Request, { params }: Ctx) {
       attendance: attendance.docs.map((d) => d.data() as AttendanceRecord),
       rsvp,
       token: currentToken(id),
+      sig: sesiSig(snap),
     });
   } catch (err) {
     return errorResponse(err);
