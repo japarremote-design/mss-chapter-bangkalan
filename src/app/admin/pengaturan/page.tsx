@@ -34,6 +34,8 @@ function Pengaturan() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [cadBusy, setCadBusy] = useState(false);
+  const [cadInfo, setCadInfo] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -61,6 +63,30 @@ function Pengaturan() {
     }
   }
 
+  async function unduhCadangan() {
+    setCadBusy(true);
+    setCadInfo("");
+    try {
+      const d = await api<{ diambilPada: string; jumlah: Record<string, number> }>("/api/admin/cadangan");
+      const blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `cadangan-mss-${d.diambilPada.slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setCadInfo(
+        "Terunduh: " +
+          Object.entries(d.jumlah)
+            .map(([k, v]) => `${k} ${v}`)
+            .join(", ")
+      );
+    } catch (err) {
+      setCadInfo((err as Error).message);
+    } finally {
+      setCadBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div>
@@ -68,6 +94,19 @@ function Pengaturan() {
         <p className="text-xs text-[var(--muted)]">
           Link undangan grup WhatsApp. Bisa diganti kapan saja tanpa deploy ulang.
         </p>
+      </div>
+
+      <div className="panel p-4 text-sm">
+        <p className="font-semibold">Cadangan data</p>
+        <p className="mt-1 text-xs text-[var(--muted)]">
+          Unduh semua data (member, relawan, jadwal, sesi, ngelist, kehadiran, pengaturan) sebagai satu
+          berkas JSON. Hanya membaca, tidak mengubah apa pun. Lakukan sekali saja agar kuota
+          Firestore tidak terpakai banyak.
+        </p>
+        <button onClick={unduhCadangan} disabled={cadBusy} className="btn btn-primary mt-3 px-3 py-1 text-xs">
+          {cadBusy ? "Mengambil data…" : "Unduh cadangan (JSON)"}
+        </button>
+        {cadInfo && <p className="mt-2 text-xs text-[var(--muted)]">{cadInfo}</p>}
       </div>
 
       <div className="panel p-4 text-sm">
