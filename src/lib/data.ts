@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./firebaseAdmin";
 import { HttpError } from "./auth";
 import { cekWaktuPresensi } from "./waktu";
+import { opsiWaktu } from "./settings";
 import type {
   AttendanceRecord,
   Member,
@@ -266,6 +267,7 @@ export async function joinSession(sessionId: string, memberId: string) {
   const memberRef = db.collection("members").doc(memberId);
   const rsvpRef = sessionRef.collection("rsvp").doc(memberId);
 
+  const wo = await opsiWaktu();
   return db.runTransaction(async (tx) => {
     const [sessionSnap, memberSnap, rsvpSnap] = await Promise.all([
       tx.get(sessionRef),
@@ -278,7 +280,7 @@ export async function joinSession(sessionId: string, memberId: string) {
     const session = sessionFromDoc(sessionSnap);
     if (rsvpSnap.exists) return { alreadyIn: true, session };
 
-    const waktu = cekWaktuPresensi(session.date, session.startTime ?? "");
+    const waktu = cekWaktuPresensi(session.date, session.startTime ?? "", wo);
     if (!waktu.boleh && waktu.alasan === "lewat") {
       throw new HttpError(409, "Sesi ini sudah lewat, tidak bisa ngelist lagi.");
     }
@@ -351,6 +353,7 @@ export async function recordAttendance(opts: {
   const recordRef = sessionRef.collection("attendance").doc(opts.memberId);
   const rsvpRef = sessionRef.collection("rsvp").doc(opts.memberId);
 
+  const wo = await opsiWaktu();
   return db.runTransaction(async (tx) => {
     const [sessionSnap, memberSnap, recordSnap, rsvpSnap] = await Promise.all([
       tx.get(sessionRef),
@@ -367,7 +370,7 @@ export async function recordAttendance(opts: {
 
     // Belum waktunya (atau sudah lewat) — kecuali relawan pelatih menimpanya.
     if (!opts.force) {
-      const waktu = cekWaktuPresensi(session.date, session.startTime ?? "");
+      const waktu = cekWaktuPresensi(session.date, session.startTime ?? "", wo);
       if (!waktu.boleh) throw new HttpError(409, waktu.pesan);
     }
 

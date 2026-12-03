@@ -19,6 +19,8 @@ type Settings = {
   pesanCatatan: string;
   htmDefault: string;
   daftarCalonDitutup: boolean;
+  presensiBukaMenit: number;
+  presensiTutupMenit: number;
 };
 
 function Pengaturan() {
@@ -30,6 +32,8 @@ function Pengaturan() {
     pesanCatatan: "",
     htmDefault: "",
     daftarCalonDitutup: true,
+    presensiBukaMenit: 60,
+    presensiTutupMenit: 120,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -125,6 +129,39 @@ function Pengaturan() {
       </div>
 
       <form onSubmit={simpan} className="panel space-y-4 p-4">
+        <div className="rounded-lg border border-[var(--line)] p-3">
+          <p className="font-semibold">Jam presensi (absen kehadiran)</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Dihitung dari jam sesi. Contoh sesi 13.00–15.00 dengan buka 60 dan tutup 120: absen
+            dibuka 12.00 dan ditutup 17.00. Berlaku untuk scan mandiri peserta dan batas ngelist.
+            Relawan pelatih tetap bisa mencatat di luar jam lewat &quot;Tetap catat hadir&quot;.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">
+              Dibuka berapa menit sebelum mulai
+              <input
+                type="number"
+                min={0}
+                max={1440}
+                className="field mt-1 w-full"
+                value={form.presensiBukaMenit}
+                onChange={(e) => setForm({ ...form, presensiBukaMenit: Number(e.target.value) })}
+              />
+            </label>
+            <label className="text-sm">
+              Ditutup berapa menit setelah selesai
+              <input
+                type="number"
+                min={0}
+                max={2880}
+                className="field mt-1 w-full"
+                value={form.presensiTutupMenit}
+                onChange={(e) => setForm({ ...form, presensiTutupMenit: Number(e.target.value) })}
+              />
+            </label>
+          </div>
+        </div>
+
         <div className="rounded-lg border border-[var(--line)] p-3">
           <label className="flex cursor-pointer items-start gap-3">
             <input

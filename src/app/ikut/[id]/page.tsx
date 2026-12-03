@@ -17,6 +17,7 @@ type Sesi = {
   open: boolean;
   full: boolean;
   lewat?: boolean;
+  absen?: string;
   names: string[];
 };
 type Week = { id: string; label: string; open: boolean };
@@ -358,6 +359,11 @@ function Ikut() {
                                 : "Ikut"}
                       </button>
                     </div>
+                    {s.absen && !lewat && (
+                      <p className="mt-3 text-center text-xs text-[var(--muted)]">
+                        Absen kehadiran dibuka {s.absen}
+                      </p>
+                    )}
                     {lewat && (
                       <p className="mt-3 rounded-lg bg-[var(--line)] p-2 text-center text-xs text-[var(--muted)]">
                         Sesi ini sudah berlalu.

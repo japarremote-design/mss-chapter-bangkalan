@@ -13,6 +13,13 @@ export const TOLERANSI_AWAL_MENIT = 60;
 /** Dan sekian menit setelah jam selesai (untuk yang absen setelah renang). */
 export const TOLERANSI_AKHIR_MENIT = 120;
 
+/** Pengaturan jendela (menit) — diatur admin di Pengaturan. */
+export type OpsiJendela = { awalMenit: number; akhirMenit: number };
+const OPSI_DEFAULT: OpsiJendela = {
+  awalMenit: TOLERANSI_AWAL_MENIT,
+  akhirMenit: TOLERANSI_AKHIR_MENIT,
+};
+
 const HARI = ["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -47,7 +54,11 @@ export type Jendela = { buka: Date; tutup: Date };
  * Rentang waktu presensi satu sesi.
  * Kalau jamnya tidak terbaca, dipakai sepanjang hari itu (WIB).
  */
-export function jendelaPresensi(date: string, startTime: string): Jendela | null {
+export function jendelaPresensi(
+  date: string,
+  startTime: string,
+  opsi: OpsiJendela = OPSI_DEFAULT
+): Jendela | null {
   const awalHari = wib(date, 0, 0);
   const akhirHari = wib(date, 23, 59);
   if (!awalHari || !akhirHari) return null;
@@ -65,8 +76,8 @@ export function jendelaPresensi(date: string, startTime: string): Jendela | null
   }
 
   return {
-    buka: new Date(mulai.getTime() - TOLERANSI_AWAL_MENIT * 60_000),
-    tutup: new Date(selesai.getTime() + TOLERANSI_AKHIR_MENIT * 60_000),
+    buka: new Date(mulai.getTime() - opsi.awalMenit * 60_000),
+    tutup: new Date(selesai.getTime() + opsi.akhirMenit * 60_000),
   };
 }
 
@@ -92,9 +103,10 @@ export type CekWaktu =
 export function cekWaktuPresensi(
   date: string,
   startTime: string,
+  opsi: OpsiJendela = OPSI_DEFAULT,
   sekarang: Date = new Date()
 ): CekWaktu {
-  const j = jendelaPresensi(date, startTime);
+  const j = jendelaPresensi(date, startTime, opsi);
   if (!j) return { boleh: true }; // tanggal tidak terbaca — jangan menghalangi
 
   if (sekarang.getTime() < j.buka.getTime()) {
@@ -118,4 +130,11 @@ export function cekWaktuPresensi(
   }
 
   return { boleh: true };
+}
+
+/** "12.00–17.00 WIB" — jendela presensi untuk ditampilkan. */
+export function teksJendela(date: string, startTime: string, opsi: OpsiJendela = OPSI_DEFAULT): string {
+  const j = jendelaPresensi(date, startTime, opsi);
+  if (!j) return "";
+  return `${jamIndonesia(j.buka)}–${jamIndonesia(j.tutup)} WIB`;
 }

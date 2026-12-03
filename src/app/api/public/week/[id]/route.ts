@@ -2,7 +2,8 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { listRsvp, sessionFromDoc, weekFromDoc } from "@/lib/data";
 import { verifyLinkToken } from "@/lib/token";
-import { cekWaktuPresensi } from "@/lib/waktu";
+import { cekWaktuPresensi, teksJendela } from "@/lib/waktu";
+import { opsiWaktu } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export async function GET(req: Request, { params }: Ctx) {
       .filter((s) => !s.deletedAt)
       .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
 
+    const wo = await opsiWaktu();
     const sessions = await Promise.all(
       urut.map(async (s) => ({
         id: s.id,
@@ -45,9 +47,10 @@ export async function GET(req: Request, { params }: Ctx) {
         // Sesi yang harinya sudah terlewat tidak bisa di-list lagi.
         lewat:
           (() => {
-            const w = cekWaktuPresensi(s.date, s.startTime ?? "");
+            const w = cekWaktuPresensi(s.date, s.startTime ?? "", wo);
             return !w.boleh && w.alasan === "lewat";
           })(),
+        absen: teksJendela(s.date, s.startTime ?? "", wo),
         // Daftar nama sengaja ditampilkan, meniru kebiasaan list di grup WhatsApp.
         names: (await listRsvp(s.id)).map((r) => r.name),
       }))

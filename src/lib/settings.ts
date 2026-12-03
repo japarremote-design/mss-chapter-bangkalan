@@ -14,6 +14,10 @@ export type Settings = {
   htmDefault: string;
   /** true = formulir calon member ditutup sementara (default: ditutup). */
   daftarCalonDitutup: boolean;
+  /** Presensi dibuka sekian menit SEBELUM jam mulai sesi. */
+  presensiBukaMenit: number;
+  /** Presensi ditutup sekian menit SETELAH jam selesai sesi. */
+  presensiTutupMenit: number;
 };
 
 export const PESAN_PEMBUKA_DEFAULT = `Assalamu'alaikum, semangat pagi bunda2 semua☀
@@ -36,7 +40,15 @@ const KOSONG: Settings = {
   pesanCatatan: "",
   htmDefault: "",
   daftarCalonDitutup: true,
+  presensiBukaMenit: 60,
+  presensiTutupMenit: 120,
 };
+
+function menit(v: unknown, def: number, maks: number): number {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n < 0) return def;
+  return Math.min(n, maks);
+}
 
 /**
  * Pengaturan yang bisa diubah pengurus lewat panel admin.
@@ -51,6 +63,8 @@ export async function getSettings(): Promise<Settings> {
     pesanCatatan: PESAN_CATATAN_DEFAULT,
     htmDefault: "10000 + Infaq Terbaik",
     daftarCalonDitutup: true,
+    presensiBukaMenit: 60,
+    presensiTutupMenit: 120,
   };
 
   try {
@@ -65,6 +79,8 @@ export async function getSettings(): Promise<Settings> {
       htmDefault: (d.htmDefault ?? "").trim() || fallback.htmDefault,
       daftarCalonDitutup:
         typeof d.daftarCalonDitutup === "boolean" ? d.daftarCalonDitutup : fallback.daftarCalonDitutup,
+      presensiBukaMenit: menit(d.presensiBukaMenit, 60, 1440),
+      presensiTutupMenit: menit(d.presensiTutupMenit, 120, 2880),
     };
   } catch {
     return fallback;
@@ -83,6 +99,9 @@ export async function saveSettings(patch: Partial<Settings>, by: string): Promis
     bersih[k] = String(patch[k] ?? "").trim();
   }
   bersih.daftarCalonDitutup = patch.daftarCalonDitutup !== false;
+  bersih.presensiBukaMenit = menit(patch.presensiBukaMenit, 60, 1440);
+  bersih.presensiTutupMenit = menit(patch.presensiTutupMenit, 120, 2880);
+  cacheOpsi = null;
   await adminDb()
     .collection("config")
     .doc("umum")
@@ -100,4 +119,15 @@ export function validasiLinkGrup(v: string): string {
     );
   }
   return s;
+}
+
+/** Jendela presensi dari pengaturan admin; ditahan 30 detik di memori supaya hemat baca. */
+let cacheOpsi: { at: number; v: { awalMenit: number; akhirMenit: number } } | null = null;
+export async function opsiWaktu(): Promise<{ awalMenit: number; akhirMenit: number }> {
+  const now = Date.now();
+  if (cacheOpsi && now - cacheOpsi.at < 30_000) return cacheOpsi.v;
+  const s = await getSettings();
+  const v = { awalMenit: s.presensiBukaMenit, akhirMenit: s.presensiTutupMenit };
+  cacheOpsi = { at: now, v };
+  return v;
 }

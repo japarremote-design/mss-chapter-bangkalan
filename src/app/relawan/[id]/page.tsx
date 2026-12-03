@@ -14,6 +14,7 @@ type Payload = {
   rsvp: RsvpEntry[];
   token: string;
   sig?: string;
+  absen?: string;
 };
 type Hasil = { tone: "ok" | "warn" | "err"; text: string; forceCode?: string };
 
@@ -75,7 +76,7 @@ function Relawan() {
         await muatPenuh();
       } else {
         setData((prev) =>
-          prev ? { ...prev, session: d.session, waktu: d.waktu, token: d.token } : prev
+          prev ? { ...prev, session: d.session, waktu: d.waktu, absen: d.absen, token: d.token } : prev
         );
       }
     } catch (e) {
@@ -186,7 +187,7 @@ function Relawan() {
   }
   if (!data) return <Center>Memuat…</Center>;
 
-  const { session, attendance, rsvp, token, waktu } = data;
+  const { session, attendance, rsvp, token, waktu, absen } = data;
   const hadirIds = new Set(attendance.map((a) => a.memberId));
   const belumHadir = rsvp.filter((r) => !hadirIds.has(r.memberId));
   const checkinUrl = `${origin}/a/${session.id}?t=${token}`;
@@ -231,6 +232,12 @@ function Relawan() {
             {session.open ? "DIBUKA" : "DITUTUP"}
           </span>
         </div>
+
+        {absen && (
+          <p className="text-xs text-[var(--muted)]">
+            Presensi peserta dibuka: <span className="font-semibold">{absen}</span>
+          </p>
+        )}
 
         {waktu && !waktu.boleh && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
