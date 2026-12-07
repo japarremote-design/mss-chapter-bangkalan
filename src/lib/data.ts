@@ -496,20 +496,6 @@ export async function cariNama(q: string, batas = 12) {
     .slice(0, batas);
 }
 
-/**
- * Apakah nama member ini sama persis dengan member aktif lain?
- * Nama member sendiri dibaca langsung dari database; pembandingnya dari indeks nama
- * (indeks di-reset tiap ada member baru atau data member diubah).
- */
-export async function namaKembar(memberId: string): Promise<boolean> {
-  const db = adminDb();
-  const snap = await db.collection("members").doc(memberId).get();
-  if (!snap.exists) return false;
-  const kunci = kunciNama(String(snap.get("name") ?? ""));
-  if (!kunci) return false;
-  return (await bacaIndeksNama()).some((m) => m.id !== memberId && kunciNama(m.name) === kunci);
-}
-
 /** Dipanggil setelah ada member baru supaya indeks tidak basi. */
 export function resetIndeksNama() {
   indeksNama = null;

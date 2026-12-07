@@ -68,7 +68,7 @@ function Ikut() {
 
   // Siapa saya — disimpan di HP supaya tidak perlu cari nama tiap buka link.
   const [me, setMe] = useState<Saya | null>(null);
-  // Nama kembar: calon "saya" yang menunggu konfirmasi 4 digit terakhir WA.
+  // Calon "saya" yang menunggu konfirmasi 4 digit terakhir WA.
   const [konfirmasi, setKonfirmasi] = useState<Saya | null>(null);
   const [digit, setDigit] = useState("");
   const [cekDigit, setCekDigit] = useState(false);
@@ -113,16 +113,16 @@ function Ikut() {
   // Sesi mana yang sudah diikuti orang ini
   useEffect(() => {
     if (!me) return;
+    // Pilihan lama di HP (sebelum ada konfirmasi WA) → minta konfirmasi dulu.
+    if (!me.bukti) {
+      mintaKonfirmasi(me);
+      return;
+    }
     fetch(
       `/api/public/rsvp?weekId=${weekId}&memberId=${me.id}&k=${encodeURIComponent(token)}`
     )
       .then((r) => r.json())
       .then((d) => {
-        // Nama kembar tapi belum ada bukti di HP ini → minta konfirmasi dulu.
-        if (d.kembar && !me.bukti) {
-          mintaKonfirmasi(me);
-          return;
-        }
         setJoined(d.joined ?? []);
         // Perbarui status verifikasi yang tersimpan di HP.
         if (d.verifikasi && d.verifikasi !== me.verifikasi) {
@@ -165,8 +165,7 @@ function Ikut() {
 
   function pilih(k: Kandidat) {
     const m: Saya = { id: k.id, name: k.name, verifikasi: k.verifikasi, catatan: k.catatan };
-    if (k.kembar) mintaKonfirmasi(m);
-    else pilihSaya(m);
+    mintaKonfirmasi(m);
   }
 
   async function kirimDigit() {
@@ -246,9 +245,10 @@ function Ikut() {
         {/* Langkah 1: siapa kamu — hanya yang sudah terdata yang bisa ngelist */}
         {!me && konfirmasi ? (
           <div className="panel p-5">
-            <p className="mb-1 text-sm font-semibold">Ada lebih dari satu &quot;{konfirmasi.name}&quot;</p>
+            <p className="mb-1 text-sm font-semibold">Benar kamu {konfirmasi.name}?</p>
             <p className="mb-3 text-xs text-[var(--muted)]">
-              Supaya tidak tertukar, ketik <b>4 digit terakhir</b> nomor WhatsApp yang kamu pakai waktu mendaftar.
+              Supaya tidak tertukar dengan nama yang mirip, ketik <b>4 digit terakhir</b> nomor WhatsApp
+              yang kamu pakai waktu mendaftar. Cukup sekali di HP ini.
             </p>
             <input
               autoFocus

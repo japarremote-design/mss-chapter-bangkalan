@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
-import { bacaVerifikasi, cariNama, joinSession, leaveSession, namaKembar } from "@/lib/data";
+import { bacaVerifikasi, cariNama, joinSession, leaveSession } from "@/lib/data";
 import { buktiMember, verifyBuktiMember, verifyLinkToken } from "@/lib/token";
 
 export const runtime = "nodejs";
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       return Response.json({ members: await cariNama(q) });
     }
 
-    // 1b. Nama kembar: konfirmasi 4 digit terakhir nomor WhatsApp
+    // 1b. Konfirmasi "ini memang saya": 4 digit terakhir nomor WhatsApp
     if (action === "konfirmasi") {
       const memberId = String(body.memberId ?? "").trim();
       const digit = String(body.digit ?? "").replace(/\D/g, "");
@@ -69,7 +69,10 @@ export async function POST(req: Request) {
       if (wa.slice(-4) !== digit) {
         const baru = catat && now < catat.sampai ? catat.n + 1 : 1;
         salahKonfirmasi.set(memberId, { n: baru, sampai: now + JEDA_SALAH_MS });
-        throw new HttpError(403, "4 digit tidak cocok. Pastikan kamu memilih nama yang benar.");
+        throw new HttpError(
+          403,
+          "4 digit tidak cocok. Pastikan nama yang kamu pilih benar-benar namamu — mirip saja belum tentu sama."
+        );
       }
       salahKonfirmasi.delete(memberId);
       return Response.json({ ok: true, bukti: buktiMember(memberId) });
@@ -91,14 +94,13 @@ export async function POST(req: Request) {
     if (!memberId || !sessionId) throw new HttpError(400, "Data tidak lengkap.");
     await assertSessionInWeek(sessionId, weekId);
 
-    // Nama kembar wajib sudah konfirmasi 4 digit WA, supaya tidak ngelist atas nama orang lain.
-    if ((action === "ikut" || action === "batal") && (await namaKembar(memberId))) {
-      if (!verifyBuktiMember(memberId, String(body.bukti ?? ""))) {
-        throw new HttpError(
-          403,
-          "Namamu sama dengan member lain. Ketuk \"Bukan saya\", pilih namamu lagi, lalu konfirmasi 4 digit terakhir nomor WhatsApp-mu."
-        );
-      }
+    // Semua wajib sudah konfirmasi 4 digit WA, supaya tidak ngelist atas nama orang lain
+    // (nama kembar, atau nama mirip seperti "Aisyah" vs "Siti Aisyah").
+    if ((action === "ikut" || action === "batal") && !verifyBuktiMember(memberId, String(body.bukti ?? ""))) {
+      throw new HttpError(
+        403,
+        "Konfirmasi dulu namamu: ketuk \"Bukan saya\", pilih namamu lagi, lalu ketik 4 digit terakhir nomor WhatsApp-mu."
+      );
     }
 
     if (action === "batal") {
@@ -143,7 +145,7 @@ export async function GET(req: Request) {
         if (hit.exists) joined.push(s.id);
       })
     );
-    return Response.json({ joined, verifikasi, catatan, kembar: await namaKembar(memberId) });
+    return Response.json({ joined, verifikasi, catatan });
   } catch (err) {
     return errorResponse(err);
   }
