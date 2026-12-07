@@ -455,32 +455,59 @@ type BarisIndeks = {
   status: MemberStatus;
   verifikasi: Verifikasi;
   catatan: string;
+  kembar: boolean;
 };
 let indeksNama: { at: number; data: BarisIndeks[] } | null = null;
 
-export async function cariNama(q: string, batas = 12) {
+/** Kunci pembanding nama: huruf kecil, spasi ganda dirapikan. */
+export function kunciNama(nama: string) {
+  return nama.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+async function bacaIndeksNama() {
   const now = Date.now();
   if (!indeksNama || now - indeksNama.at > INDEKS_UMUR_MS) {
     const snap = await adminDb()
       .collection("members")
       .select("name", "status", "verifikasi", "verifikasiCatatan", "deletedAt")
       .get();
+    const data = snap.docs.filter((d) => !d.get("deletedAt")).map((d) => ({
+      id: d.id,
+      name: String(d.get("name") ?? ""),
+      status: (d.get("status") as MemberStatus) ?? "calon",
+      verifikasi: bacaVerifikasi(d.get("verifikasi")),
+      catatan: String(d.get("verifikasiCatatan") ?? ""),
+    }));
+    const jumlah = new Map<string, number>();
+    for (const m of data) jumlah.set(kunciNama(m.name), (jumlah.get(kunciNama(m.name)) ?? 0) + 1);
     indeksNama = {
       at: now,
-      data: snap.docs.filter((d) => !d.get("deletedAt")).map((d) => ({
-        id: d.id,
-        name: String(d.get("name") ?? ""),
-        status: (d.get("status") as MemberStatus) ?? "calon",
-        verifikasi: bacaVerifikasi(d.get("verifikasi")),
-        catatan: String(d.get("verifikasiCatatan") ?? ""),
-      })),
+      data: data.map((m) => ({ ...m, kembar: (jumlah.get(kunciNama(m.name)) ?? 0) > 1 })),
     };
   }
+  return indeksNama.data;
+}
+
+export async function cariNama(q: string, batas = 12) {
   const kunci = q.trim().toLowerCase();
-  return indeksNama.data
+  return (await bacaIndeksNama())
     .filter((m) => m.name.toLowerCase().includes(kunci))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, batas);
+}
+
+/**
+ * Apakah nama member ini sama persis dengan member aktif lain?
+ * Nama member sendiri dibaca langsung dari database; pembandingnya dari indeks nama
+ * (indeks di-reset tiap ada member baru atau data member diubah).
+ */
+export async function namaKembar(memberId: string): Promise<boolean> {
+  const db = adminDb();
+  const snap = await db.collection("members").doc(memberId).get();
+  if (!snap.exists) return false;
+  const kunci = kunciNama(String(snap.get("name") ?? ""));
+  if (!kunci) return false;
+  return (await bacaIndeksNama()).some((m) => m.id !== memberId && kunciNama(m.name) === kunci);
 }
 
 /** Dipanggil setelah ada member baru supaya indeks tidak basi. */

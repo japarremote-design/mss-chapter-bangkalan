@@ -28,7 +28,9 @@ type Kandidat = {
   status: "calon" | "member";
   verifikasi?: Verifikasi;
   catatan?: string;
+  kembar?: boolean;
 };
+type Saya = { id: string; name: string; verifikasi?: Verifikasi; catatan?: string; bukti?: string };
 
 const HARI = ["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -65,7 +67,12 @@ function Ikut() {
   const [busyId, setBusyId] = useState("");
 
   // Siapa saya — disimpan di HP supaya tidak perlu cari nama tiap buka link.
-  const [me, setMe] = useState<{ id: string; name: string; verifikasi?: Verifikasi; catatan?: string } | null>(null);
+  const [me, setMe] = useState<Saya | null>(null);
+  // Nama kembar: calon "saya" yang menunggu konfirmasi 4 digit terakhir WA.
+  const [konfirmasi, setKonfirmasi] = useState<Saya | null>(null);
+  const [digit, setDigit] = useState("");
+  const [cekDigit, setCekDigit] = useState(false);
+  const [pesanDigit, setPesanDigit] = useState("");
   const [q, setQ] = useState("");
   const [kandidat, setKandidat] = useState<Kandidat[]>([]);
 
@@ -111,6 +118,11 @@ function Ikut() {
     )
       .then((r) => r.json())
       .then((d) => {
+        // Nama kembar tapi belum ada bukti di HP ini → minta konfirmasi dulu.
+        if (d.kembar && !me.bukti) {
+          mintaKonfirmasi(me);
+          return;
+        }
         setJoined(d.joined ?? []);
         // Perbarui status verifikasi yang tersimpan di HP.
         if (d.verifikasi && d.verifikasi !== me.verifikasi) {
@@ -138,7 +150,43 @@ function Ikut() {
     return () => clearTimeout(t);
   }, [q, post]);
 
-  function pilihSaya(m: { id: string; name: string; verifikasi?: Verifikasi; catatan?: string }) {
+  function mintaKonfirmasi(m: Saya) {
+    setMe(null);
+    setJoined([]);
+    try {
+      localStorage.removeItem("mss-me");
+    } catch {}
+    setKonfirmasi(m);
+    setDigit("");
+    setPesanDigit("");
+    setQ("");
+    setKandidat([]);
+  }
+
+  function pilih(k: Kandidat) {
+    const m: Saya = { id: k.id, name: k.name, verifikasi: k.verifikasi, catatan: k.catatan };
+    if (k.kembar) mintaKonfirmasi(m);
+    else pilihSaya(m);
+  }
+
+  async function kirimDigit() {
+    if (!konfirmasi) return;
+    setCekDigit(true);
+    setPesanDigit("");
+    try {
+      const d = await post({ action: "konfirmasi", memberId: konfirmasi.id, digit });
+      const m = { ...konfirmasi, bukti: d.bukti as string };
+      setKonfirmasi(null);
+      setDigit("");
+      pilihSaya(m);
+    } catch (e) {
+      setPesanDigit((e as Error).message);
+    } finally {
+      setCekDigit(false);
+    }
+  }
+
+  function pilihSaya(m: Saya) {
     setMe(m);
     try {
       localStorage.setItem("mss-me", JSON.stringify(m));
@@ -155,7 +203,7 @@ function Ikut() {
     setError("");
     const sudah = joined.includes(s.id);
     try {
-      await post({ action: sudah ? "batal" : "ikut", sessionId: s.id, memberId: me.id });
+      await post({ action: sudah ? "batal" : "ikut", sessionId: s.id, memberId: me.id, bukti: me.bukti });
       setJoined((prev) => (sudah ? prev.filter((x) => x !== s.id) : [...prev, s.id]));
       setSessions((prev) =>
         prev.map((x) =>
@@ -196,7 +244,44 @@ function Ikut() {
         </div>
 
         {/* Langkah 1: siapa kamu — hanya yang sudah terdata yang bisa ngelist */}
-        {!me ? (
+        {!me && konfirmasi ? (
+          <div className="panel p-5">
+            <p className="mb-1 text-sm font-semibold">Ada lebih dari satu &quot;{konfirmasi.name}&quot;</p>
+            <p className="mb-3 text-xs text-[var(--muted)]">
+              Supaya tidak tertukar, ketik <b>4 digit terakhir</b> nomor WhatsApp yang kamu pakai waktu mendaftar.
+            </p>
+            <input
+              autoFocus
+              className="field text-center text-lg tracking-[0.5em]"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="••••"
+              value={digit}
+              onChange={(e) => setDigit(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && digit.length === 4) kirimDigit();
+              }}
+            />
+            {pesanDigit && <p className="mt-2 text-sm text-[var(--danger)]">{pesanDigit}</p>}
+            <button
+              onClick={kirimDigit}
+              disabled={digit.length !== 4 || cekDigit}
+              className="btn btn-primary mt-3 w-full"
+            >
+              {cekDigit ? "Memeriksa…" : "Konfirmasi"}
+            </button>
+            <button
+              onClick={() => {
+                setKonfirmasi(null);
+                setDigit("");
+                setPesanDigit("");
+              }}
+              className="mt-2 w-full text-xs text-[var(--accent)]"
+            >
+              ← Pilih nama lain
+            </button>
+          </div>
+        ) : !me ? (
           <div className="panel p-5">
             <p className="mb-1 text-sm font-semibold">Siapa nama kamu?</p>
             <p className="mb-3 text-xs text-[var(--muted)]">
@@ -213,7 +298,7 @@ function Ikut() {
               {kandidat.map((k) => (
                 <li key={k.id}>
                   <button
-                    onClick={() => pilihSaya(k)}
+                    onClick={() => pilih(k)}
                     className="flex w-full items-center gap-2 py-2.5 text-left hover:text-[var(--accent)]"
                   >
                     <span className="font-medium">{k.name}</span>

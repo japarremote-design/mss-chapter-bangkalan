@@ -48,3 +48,19 @@ export function verifyLinkToken(id: string, token: string): boolean {
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/**
+ * Bukti "ini memang saya" untuk member yang namanya kembar dengan member lain.
+ * Diberikan setelah ia mengetik 4 digit terakhir nomor WhatsApp-nya dengan benar,
+ * lalu disimpan di HP-nya bersama pilihan "siapa saya".
+ */
+export function buktiMember(memberId: string): string {
+  return createHmac("sha256", secret()).update(`me:${memberId}`).digest("base64url").slice(0, 16);
+}
+
+export function verifyBuktiMember(memberId: string, bukti: string): boolean {
+  if (!bukti) return false;
+  const a = Buffer.from(buktiMember(memberId));
+  const b = Buffer.from(bukti);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

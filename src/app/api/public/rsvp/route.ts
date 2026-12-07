@@ -1,10 +1,22 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
-import { bacaVerifikasi, cariNama, joinSession, leaveSession } from "@/lib/data";
-import { verifyLinkToken } from "@/lib/token";
+import { bacaVerifikasi, cariNama, joinSession, leaveSession, namaKembar } from "@/lib/data";
+import { buktiMember, verifyBuktiMember, verifyLinkToken } from "@/lib/token";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * Batas salah ketik 4 digit WA per member (per instance server, sekadar rem
+ * supaya tidak ditebak beruntun).
+ */
+const salahKonfirmasi = new Map<string, { n: number; sampai: number }>();
+const MAKS_SALAH = 5;
+const JEDA_SALAH_MS = 15 * 60_000;
+
+function digitWa(phone: string) {
+  return phone.replace(/\D/g, "");
+}
 
 async function guard(body: { weekId?: string; token?: string }) {
   const weekId = String(body.weekId ?? "");
@@ -35,6 +47,34 @@ export async function POST(req: Request) {
       return Response.json({ members: await cariNama(q) });
     }
 
+    // 1b. Nama kembar: konfirmasi 4 digit terakhir nomor WhatsApp
+    if (action === "konfirmasi") {
+      const memberId = String(body.memberId ?? "").trim();
+      const digit = String(body.digit ?? "").replace(/\D/g, "");
+      if (!memberId) throw new HttpError(400, "Data tidak lengkap.");
+      if (digit.length !== 4) throw new HttpError(400, "Ketik 4 digit terakhir nomor WhatsApp-mu.");
+
+      const now = Date.now();
+      const catat = salahKonfirmasi.get(memberId);
+      if (catat && catat.n >= MAKS_SALAH && now < catat.sampai) {
+        throw new HttpError(429, "Terlalu banyak percobaan. Coba lagi 15 menit lagi, atau hubungi relawan pelatih.");
+      }
+
+      const snap = await adminDb().collection("members").doc(memberId).get();
+      if (!snap.exists || snap.get("deletedAt")) throw new HttpError(404, "Data member tidak ditemukan.");
+      const wa = digitWa(String(snap.get("phone") ?? ""));
+      if (wa.length < 4) {
+        throw new HttpError(409, "Nomor WhatsApp-mu belum terdata. Hubungi relawan pelatih atau admin untuk dibantu.");
+      }
+      if (wa.slice(-4) !== digit) {
+        const baru = catat && now < catat.sampai ? catat.n + 1 : 1;
+        salahKonfirmasi.set(memberId, { n: baru, sampai: now + JEDA_SALAH_MS });
+        throw new HttpError(403, "4 digit tidak cocok. Pastikan kamu memilih nama yang benar.");
+      }
+      salahKonfirmasi.delete(memberId);
+      return Response.json({ ok: true, bukti: buktiMember(memberId) });
+    }
+
     // Jalan pintas "daftar cukup nama + nomor" sengaja ditutup: yang ngelist
     // harus sudah terdata lengkap lewat formulir pendaftaran, supaya relawan
     // pelatih tahu riwayat kesehatan dan kemampuan renangnya sebelum di kolam.
@@ -50,6 +90,16 @@ export async function POST(req: Request) {
     const sessionId = String(body.sessionId ?? "").trim();
     if (!memberId || !sessionId) throw new HttpError(400, "Data tidak lengkap.");
     await assertSessionInWeek(sessionId, weekId);
+
+    // Nama kembar wajib sudah konfirmasi 4 digit WA, supaya tidak ngelist atas nama orang lain.
+    if ((action === "ikut" || action === "batal") && (await namaKembar(memberId))) {
+      if (!verifyBuktiMember(memberId, String(body.bukti ?? ""))) {
+        throw new HttpError(
+          403,
+          "Namamu sama dengan member lain. Ketuk \"Bukan saya\", pilih namamu lagi, lalu konfirmasi 4 digit terakhir nomor WhatsApp-mu."
+        );
+      }
+    }
 
     if (action === "batal") {
       const res = await leaveSession(sessionId, memberId);
@@ -93,7 +143,7 @@ export async function GET(req: Request) {
         if (hit.exists) joined.push(s.id);
       })
     );
-    return Response.json({ joined, verifikasi, catatan });
+    return Response.json({ joined, verifikasi, catatan, kembar: await namaKembar(memberId) });
   } catch (err) {
     return errorResponse(err);
   }
