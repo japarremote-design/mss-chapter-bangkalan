@@ -60,6 +60,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (typeof body[field] === "string") patch[field] = body[field].trim();
     }
     if (typeof body.open === "boolean") patch.open = body.open;
+    if (body.quota !== undefined) {
+      const q = Math.floor(Number(body.quota));
+      if (!Number.isFinite(q) || q < 0 || q > 1000) {
+        throw new HttpError(400, "Kuota harus angka 0 sampai 1000 (0 = tanpa batas).");
+      }
+      patch.quota = q;
+    }
     if (Object.keys(patch).length === 0) throw new HttpError(400, "Tidak ada data yang diubah.");
 
     const ref = adminDb().collection("sessions").doc(id);

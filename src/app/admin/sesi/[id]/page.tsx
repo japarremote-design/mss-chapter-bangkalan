@@ -80,6 +80,24 @@ function Detail() {
     };
   }, [load, tick]);
 
+  const [kuotaIsi, setKuotaIsi] = useState("");
+  const [kuotaPesan, setKuotaPesan] = useState("");
+
+  async function simpanKuota() {
+    setKuotaPesan("");
+    try {
+      await api(`/api/admin/sessions/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quota: Number(kuotaIsi) }),
+      });
+      setKuotaIsi("");
+      setKuotaPesan("Kuota tersimpan.");
+      load();
+    } catch (e) {
+      setKuotaPesan((e as Error).message);
+    }
+  }
+
   function unduhCsv() {
     if (!data) return;
     const rows = [
@@ -140,6 +158,30 @@ function Detail() {
           <button onClick={unduhCsv} className="btn btn-ghost">
             Unduh CSV
           </button>
+        </div>
+      </div>
+
+      <div className="panel p-4">
+        <p className="mb-1 text-sm font-bold">Kuota peserta</p>
+        <p className="mb-2 text-xs text-[var(--muted)]">
+          Sekarang: <b className="text-[var(--ink)]">{session.quota > 0 ? `${rsvp.length}/${session.quota} terisi` : "tanpa batas"}</b>.
+          Isi 0 untuk tanpa batas. Relawan pelatih juga bisa menambah kuota dari layarnya di lapangan.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="number"
+            min={0}
+            max={1000}
+            inputMode="numeric"
+            placeholder="Kuota baru"
+            className="field w-32"
+            value={kuotaIsi}
+            onChange={(e) => setKuotaIsi(e.target.value)}
+          />
+          <button onClick={simpanKuota} disabled={kuotaIsi === ""} className="btn btn-primary px-3 py-1 text-xs">
+            Simpan kuota
+          </button>
+          {kuotaPesan && <span className="text-xs text-[var(--muted)]">{kuotaPesan}</span>}
         </div>
       </div>
 

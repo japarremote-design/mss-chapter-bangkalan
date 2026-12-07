@@ -97,6 +97,29 @@ function Relawan() {
     };
   }, [muatPenuh, tick]);
 
+  const [kuotaPesan, setKuotaPesan] = useState("");
+  const [kuotaProses, setKuotaProses] = useState(false);
+
+  async function tambahKuota(tambah: number) {
+    setKuotaProses(true);
+    setKuotaPesan("");
+    try {
+      const r = await fetch(`/api/public/relawan/${id}/kuota`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ k, tambah }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setData((prev) => (prev ? { ...prev, session: d.session } : prev));
+      setKuotaPesan(`Kuota jadi ${d.quota}.`);
+    } catch (e) {
+      setKuotaPesan((e as Error).message);
+    } finally {
+      setKuotaProses(false);
+    }
+  }
+
   const kirim = useCallback(
     async (code: string, force = false) => {
       const now = Date.now();
@@ -232,6 +255,27 @@ function Relawan() {
             {session.open ? "DIBUKA" : "DITUTUP"}
           </span>
         </div>
+
+        {session.quota > 0 && (
+          <div className="panel flex flex-wrap items-center gap-2 p-3 text-sm">
+            <span>
+              Kuota: <b>{rsvp.length}/{session.quota}</b> terisi
+            </span>
+            <span className="ml-auto flex gap-2">
+              {[1, 5].map((n) => (
+                <button
+                  key={n}
+                  disabled={kuotaProses}
+                  onClick={() => tambahKuota(n)}
+                  className="btn btn-ghost px-3 py-1 text-xs"
+                >
+                  +{n}
+                </button>
+              ))}
+            </span>
+            {kuotaPesan && <p className="w-full text-xs text-[var(--muted)]">{kuotaPesan}</p>}
+          </div>
+        )}
 
         {absen && (
           <p className="text-xs text-[var(--muted)]">
