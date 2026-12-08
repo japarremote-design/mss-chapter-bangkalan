@@ -296,7 +296,7 @@ function Detail() {
                   <p className="truncate font-medium">
                     {a.name}{" "}
                     {a.peran === "pelatih" ? (
-                      <span className="badge bg-[var(--accent-soft)] text-[var(--accent)]">PELATIH</span>
+                      <span className="badge bg-[var(--accent-soft)] text-[var(--accent)]">RELAWAN</span>
                     ) : (
                       <span
                         className={`badge ${

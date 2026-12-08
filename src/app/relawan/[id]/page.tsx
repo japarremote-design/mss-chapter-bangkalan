@@ -382,7 +382,7 @@ function Relawan() {
               <li key={a.memberId} className="flex items-center gap-2 py-2">
                 <span className="truncate">{a.name}</span>
                 {a.peran === "pelatih" && (
-                  <span className="badge bg-[var(--accent-soft)] text-[var(--accent)]">PELATIH</span>
+                  <span className="badge bg-[var(--accent-soft)] text-[var(--accent)]">RELAWAN</span>
                 )}
                 <span className="ml-auto text-xs text-[var(--muted)]">
                   {new Date(a.at).toLocaleTimeString("id-ID", {
