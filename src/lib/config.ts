@@ -82,6 +82,24 @@ export const KEUNGGULAN = [
   },
 ];
 
-export function waLink(phone: string, text: string) {
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+/**
+ * Rapikan nomor WhatsApp ke format internasional yang diterima wa.me (tanpa +, tanpa spasi).
+ * Contoh: "0812-3456-789" / "+62 812 3456 789" / "812345678" / "62 0812…" → "62812…".
+ * Kalau ada dua nomor ("0812… / 0857…"), dipakai yang pertama.
+ * Hasil kosong kalau nomornya tidak masuk akal — link lalu dibuka tanpa nomor (pilih kontak manual).
+ */
+export function nomorWa(raw?: string | null): string {
+  if (!raw) return "";
+  const pertama = String(raw).split(/[/,;]|\batau\b|\bdan\b/i)[0] ?? "";
+  let d = pertama.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2); // 0062…
+  if (d.startsWith("620")) d = "62" + d.slice(3); // 620812… (salah ketik)
+  else if (d.startsWith("0")) d = "62" + d.slice(1); // 0812…
+  else if (d.startsWith("8")) d = "62" + d; // 812… (lupa 0)
+  return d.length >= 10 && d.length <= 15 ? d : "";
+}
+
+export function waLink(phone: string | null | undefined, text: string) {
+  const n = nomorWa(phone);
+  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }

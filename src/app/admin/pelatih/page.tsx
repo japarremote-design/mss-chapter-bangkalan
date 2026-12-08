@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { Pelatih } from "@/lib/types";
+import { NomorWa } from "@/components/NomorWa";
 
 export default function PelatihPage() {
   return (
@@ -142,7 +143,12 @@ function Daftar() {
                   <tr className="border-b border-[var(--line)] bg-[var(--accent-soft)]/40">
                     <td colSpan={5} className="px-4 py-3">
                       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 text-sm">
-                        <Baris label="No. WhatsApp" value={p.phone} />
+                        <div>
+                          <dt className="text-xs text-[var(--muted)]">No. WhatsApp</dt>
+                          <dd>
+                            <NomorWa nomor={p.phone} />
+                          </dd>
+                        </div>
                         <Baris label="Usia" value={p.age} />
                         <Baris label="Jenis kelamin" value={p.gender} />
                         <Baris label="Agama" value={p.religion} />

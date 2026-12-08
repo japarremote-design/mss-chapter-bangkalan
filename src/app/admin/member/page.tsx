@@ -6,6 +6,8 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { ImporMember } from "@/components/ImporMember";
 import type { Member, MemberStatus } from "@/lib/types";
+import { nomorWa } from "@/lib/config";
+import { NomorWa } from "@/components/NomorWa";
 
 export default function MemberPage() {
   return (
@@ -159,7 +161,7 @@ function Member() {
   async function kirimLinkPusat(m: Member) {
     try {
       const d = await api<{ url: string }>(`/api/admin/members/${m.id}/pusat-link`);
-      const wa = m.phone ? m.phone.replace(/\D/g, "").replace(/^0/, "62") : "";
+      const wa = nomorWa(m.phone);
       const teks = encodeURIComponent(
         `Assalamualaikum ${m.name}, selamat sudah jadi member MSS Bangkalan! ` +
           `Satu langkah lagi: lengkapi pendataan MSS Pusat lewat tautan ini ya (isian sudah otomatis terisi):\n${d.url}`
@@ -172,7 +174,7 @@ function Member() {
 
   /** Buka WhatsApp dengan link grup member sudah tertempel, siap kirim. */
   function bukaChatGrupMember(m: Member) {
-    const wa = m.phone ? m.phone.replace(/\D/g, "").replace(/^0/, "62") : "";
+    const wa = nomorWa(m.phone);
     const link = grupMember || "(link grup belum diisi pengurus di menu Pengaturan)";
     const teks = encodeURIComponent(
       `Assalamualaikum ${m.name}, terima kasih sudah ikut latihan pertama bersama MSS Bangkalan! ` +
@@ -410,7 +412,11 @@ function Member() {
                       <span className="font-normal text-[var(--muted)]"> ({m.nickname})</span>
                     ) : null}
                   </button>
-                  {m.phone && <div className="text-xs text-[var(--muted)]">{m.phone}</div>}
+                  {m.phone && (
+                    <div className="text-xs">
+                      <NomorWa nomor={m.phone} />
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 font-mono text-xs">{m.code}</td>
                 <td className="px-4 py-2.5">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { Member, Pelatih, Schedule } from "@/lib/types";
+import { NomorWa } from "@/components/NomorWa";
 
 export default function SampahPage() {
   return (
@@ -96,7 +97,7 @@ function Sampah() {
             <div className="min-w-0">
               <p className="font-semibold">{m.name}</p>
               <p className="text-xs text-[var(--muted)]">
-                {m.code} · {m.phone || "tanpa HP"} · dihapus {tgl(m.deletedAt)}
+                {m.code} · {m.phone ? <NomorWa nomor={m.phone} /> : "tanpa HP"} · dihapus {tgl(m.deletedAt)}
                 {m.deletedBy ? ` oleh ${m.deletedBy}` : ""}
               </p>
             </div>
@@ -122,7 +123,7 @@ function Sampah() {
             <div className="min-w-0">
               <p className="font-semibold">{p.name}</p>
               <p className="text-xs text-[var(--muted)]">
-                {p.code} · {p.phone || "tanpa HP"} · dihapus {tgl(p.deletedAt)}
+                {p.code} · {p.phone ? <NomorWa nomor={p.phone} /> : "tanpa HP"} · dihapus {tgl(p.deletedAt)}
                 {p.deletedBy ? ` oleh ${p.deletedBy}` : ""}
               </p>
             </div>

@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { waLink } from "@/lib/config";
 import type { Member, Verifikasi } from "@/lib/types";
+import { NomorWa } from "@/components/NomorWa";
 
 export default function VerifikasiPage() {
   return (
@@ -253,7 +254,12 @@ function Kartu({
             <Isian label="Sudah bisa berenang" nilai={m.canSwim} />
             <Isian label="Usia" nilai={m.age} />
             <Isian label="Pekerjaan" nilai={m.job} />
-            <Isian label="No. WhatsApp" nilai={m.phone} />
+            <div className="rounded-lg border border-[var(--line)] p-2.5">
+              <p className="text-[11px] uppercase tracking-wide text-[var(--muted)]">No. WhatsApp</p>
+              <p className="text-sm">
+                <NomorWa nomor={m.phone} />
+              </p>
+            </div>
             <Isian label="Kenal MSS dari" nilai={m.knowFrom} />
             <Isian label="Pelatih renang?" nilai={m.isSwimCoach} />
           </div>
