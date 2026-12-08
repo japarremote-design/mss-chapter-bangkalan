@@ -92,6 +92,15 @@ function Sesi() {
   const [copied, setCopied] = useState("");
   const [info, setInfo] = useState("");
   const [buka, setBuka] = useState("");
+  // Paket jadwal yang terbuka. null = belum diatur → hanya jadwal teratas (terbaru) yang terbuka.
+  const [mingguBuka, setMingguBuka] = useState<Set<string> | null>(null);
+  const terbuka = (id: string) => (mingguBuka ? mingguBuka.has(id) : weeks[0]?.id === id);
+  function toggleMinggu(id: string) {
+    const kini = new Set(mingguBuka ?? (weeks[0] ? [weeks[0].id] : []));
+    if (kini.has(id)) kini.delete(id);
+    else kini.add(id);
+    setMingguBuka(kini);
+  }
   const grup = useGrupWa();
 
   useEffect(() => setOrigin(window.location.origin), []);
@@ -313,9 +322,17 @@ function Sesi() {
       <div className="space-y-4">
         {weeks.map((w) => (
           <div key={w.id} className="panel p-4">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="font-bold">{w.label}</h2>
-              <span className="text-xs text-[var(--muted)]">{w.sessions.length} sesi</span>
+            <div className={`flex flex-wrap items-center gap-2 ${terbuka(w.id) ? "mb-3" : ""}`}>
+              <button
+                onClick={() => toggleMinggu(w.id)}
+                className="flex items-baseline gap-2 text-left hover:text-[var(--accent)]"
+              >
+                <h2 className="font-bold">
+                  {terbuka(w.id) ? "▾ " : "▸ "}
+                  {w.label}
+                </h2>
+                <span className="text-xs text-[var(--muted)]">{w.sessions.length} sesi</span>
+              </button>
               <div className="ml-auto flex gap-2">
                 <button onClick={() => salin(w)} className="btn btn-ghost px-3 py-1 text-xs">
                   {copied === w.id ? "Tersalin ✓" : "Salin link"}
@@ -341,6 +358,8 @@ function Sesi() {
               </div>
             </div>
 
+            {terbuka(w.id) && (
+            <>
             <p className="mb-2 break-all rounded-lg bg-[var(--accent-soft)] p-2 font-mono text-xs">
               {linkIkut(w)}
             </p>
@@ -401,6 +420,8 @@ function Sesi() {
                 </li>
               ))}
             </ul>
+            </>
+            )}
           </div>
         ))}
         {weeks.length === 0 && (
