@@ -2,7 +2,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./firebaseAdmin";
 import { HttpError } from "./auth";
-import { cekWaktuPresensi } from "./waktu";
+import { bacaJamTambahan, cekWaktuPresensi, tambahanTerbuka } from "./waktu";
 import { opsiWaktu } from "./settings";
 import type {
   AttendanceRecord,
@@ -284,11 +284,14 @@ export async function joinSession(sessionId: string, memberId: string, sesiLainI
     const session = sessionFromDoc(sessionSnap);
     if (rsvpSnap.exists) return { alreadyIn: true, session };
 
-    // Satu orang hanya boleh ngelist 1 latihan per paket jadwal (minggu).
-    if (lainSnaps.some((x) => x.exists)) {
+    // Satu orang hanya boleh ngelist 1 latihan per paket jadwal (minggu) —
+    // kecuali mulai H-1 jam tertentu: sesi yang masih ada slot boleh diikuti sebagai tambahan
+    // (kuota tetap dicek di bawah).
+    if (lainSnaps.some((x) => x.exists) && !tambahanTerbuka(session.date, wo.tambahanJam)) {
+      const [j, n] = bacaJamTambahan(wo.tambahanJam);
       throw new HttpError(
         409,
-        "Kamu sudah ngelist di sesi lain minggu ini. Satu orang hanya bisa ikut 1 latihan per jadwal — batalkan dulu sesi itu kalau mau ganti."
+        `Kamu sudah ngelist di sesi lain minggu ini. Satu orang hanya bisa ikut 1 latihan per jadwal — batalkan dulu sesi itu kalau mau ganti. Kalau slot sesi ini masih ada, kamu bisa ikut tambahan mulai H-1 pukul ${String(j).padStart(2, "0")}.${String(n).padStart(2, "0")}.`
       );
     }
 

@@ -22,6 +22,7 @@ type Settings = {
   daftarCalonDitutup: boolean;
   presensiBukaMenit: number;
   presensiTutupMenit: number;
+  tambahanJam: string;
 };
 
 function Pengaturan() {
@@ -35,6 +36,7 @@ function Pengaturan() {
     daftarCalonDitutup: true,
     presensiBukaMenit: 60,
     presensiTutupMenit: 120,
+    tambahanJam: "18:00",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -159,6 +161,23 @@ function Pengaturan() {
               />
             </label>
           </div>
+        </div>
+
+        <div className="rounded-lg border border-[var(--line)] p-3">
+          <p className="text-sm font-semibold">Peserta tambahan</p>
+          <p className="mb-2 text-xs text-[var(--muted)]">
+            Satu orang hanya bisa ngelist 1 sesi per jadwal. Mulai H-1 jam di bawah ini, sesi yang masih ada
+            slot boleh diikuti juga oleh member/calon (yang sudah disetujui) walaupun sudah ngelist di sesi lain.
+          </p>
+          <label className="text-sm">
+            Dibuka H-1 mulai pukul (WIB)
+            <input
+              type="time"
+              className="field mt-1 w-full sm:w-40"
+              value={form.tambahanJam}
+              onChange={(e) => setForm({ ...form, tambahanJam: e.target.value })}
+            />
+          </label>
         </div>
 
         <div className="rounded-lg border border-[var(--line)] p-3">

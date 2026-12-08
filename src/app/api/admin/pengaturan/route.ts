@@ -37,6 +37,7 @@ export async function POST(req: Request) {
         daftarCalonDitutup: body.daftarCalonDitutup !== false,
         presensiBukaMenit: Number(body.presensiBukaMenit),
         presensiTutupMenit: Number(body.presensiTutupMenit),
+        tambahanJam: String(body.tambahanJam ?? "18:00"),
       },
       admin.email
     );

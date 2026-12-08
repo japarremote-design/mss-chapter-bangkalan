@@ -138,3 +138,28 @@ export function teksJendela(date: string, startTime: string, opsi: OpsiJendela =
   if (!j) return "";
   return `${jamIndonesia(j.buka)}–${jamIndonesia(j.tutup)} WIB`;
 }
+
+/** Tanggal hari ini menurut WIB, format YYYY-MM-DD. */
+export function hariIniWib(now = Date.now()): string {
+  return new Date(now + WIB_OFFSET_JAM * 3600_000).toISOString().slice(0, 10);
+}
+
+/** Baca "18:00" / "18.00" → [jam, menit]; tidak sah → 18:00. */
+export function bacaJamTambahan(teks: string): [number, number] {
+  const m = /^(\d{1,2})[.:](\d{2})$/.exec(String(teks ?? "").trim());
+  const j = m ? Number(m[1]) : 18;
+  const n = m ? Number(m[2]) : 0;
+  return j >= 0 && j <= 23 && n >= 0 && n <= 59 ? [j, n] : [18, 0];
+}
+
+/**
+ * Peserta tambahan: mulai H-1 jam tertentu (WIB), sesi yang masih ada slot boleh
+ * dipilih juga oleh yang sudah ngelist di sesi lain pada jadwal yang sama.
+ */
+export function tambahanTerbuka(date: string, jam: string, now = Date.now()): boolean {
+  const awalHari = wib(date, 0, 0);
+  if (!awalHari) return false;
+  const [j, n] = bacaJamTambahan(jam);
+  const buka = awalHari.getTime() - 24 * 3600_000 + (j * 60 + n) * 60_000;
+  return now >= buka;
+}

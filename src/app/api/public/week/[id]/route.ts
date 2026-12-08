@@ -2,7 +2,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { namaNgelist, sessionFromDoc, urutNama, weekFromDoc } from "@/lib/data";
 import { verifyLinkToken } from "@/lib/token";
-import { cekWaktuPresensi, teksJendela } from "@/lib/waktu";
+import { bacaJamTambahan, cekWaktuPresensi, tambahanTerbuka, teksJendela } from "@/lib/waktu";
 import { opsiWaktu } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -52,13 +52,21 @@ export async function GET(req: Request, { params }: Ctx) {
             return !w.boleh && w.alasan === "lewat";
           })(),
         absen: teksJendela(s.date, s.startTime ?? "", wo),
+        // Mulai H-1 jam tertentu: boleh diikuti juga oleh yang sudah ngelist di sesi lain.
+        tambahan: tambahanTerbuka(s.date, wo.tambahanJam),
         // Daftar nama sengaja ditampilkan, meniru kebiasaan list di grup WhatsApp.
         names: urutNama(await namaNgelist(docById.get(s.id)!)),
       }))
     );
 
     return Response.json(
-      { week: { id: week.id, label: week.label, open: week.open }, sessions },
+      {
+        week: { id: week.id, label: week.label, open: week.open },
+        sessions,
+        jamTambahan: bacaJamTambahan(wo.tambahanJam)
+          .map((x) => String(x).padStart(2, "0"))
+          .join("."),
+      },
       { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
     );
   } catch (err) {

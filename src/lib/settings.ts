@@ -18,6 +18,10 @@ export type Settings = {
   presensiBukaMenit: number;
   /** Presensi ditutup sekian menit SETELAH jam selesai sesi. */
   presensiTutupMenit: number;
+  /** H-1 mulai jam ini (WIB), sesi yang masih ada slot boleh diikuti sebagai tambahan. */
+  tambahanJam: string;
+  /** Versi link relawan (semua jadwal); dinaikkan untuk mengganti/mematikan link lama. */
+  relawanVersi: number;
 };
 
 export const PESAN_PEMBUKA_DEFAULT = `Assalamu'alaikum, semangat pagi bunda2 semua☀
@@ -42,7 +46,15 @@ const KOSONG: Settings = {
   daftarCalonDitutup: true,
   presensiBukaMenit: 60,
   presensiTutupMenit: 120,
+  tambahanJam: "18:00",
+  relawanVersi: 1,
 };
+
+function jamSah(v: unknown, def: string): string {
+  const m = /^(\d{1,2})[.:](\d{2})$/.exec(String(v ?? "").trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return def;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
 
 function menit(v: unknown, def: number, maks: number): number {
   const n = Math.round(Number(v));
@@ -65,6 +77,8 @@ export async function getSettings(): Promise<Settings> {
     daftarCalonDitutup: true,
     presensiBukaMenit: 60,
     presensiTutupMenit: 120,
+    tambahanJam: "18:00",
+    relawanVersi: 1,
   };
 
   try {
@@ -81,6 +95,8 @@ export async function getSettings(): Promise<Settings> {
         typeof d.daftarCalonDitutup === "boolean" ? d.daftarCalonDitutup : fallback.daftarCalonDitutup,
       presensiBukaMenit: menit(d.presensiBukaMenit, 60, 1440),
       presensiTutupMenit: menit(d.presensiTutupMenit, 120, 2880),
+      tambahanJam: jamSah(d.tambahanJam, "18:00"),
+      relawanVersi: Math.max(1, Math.floor(Number(d.relawanVersi) || 1)),
     };
   } catch {
     return fallback;
@@ -101,11 +117,15 @@ export async function saveSettings(patch: Partial<Settings>, by: string): Promis
   bersih.daftarCalonDitutup = patch.daftarCalonDitutup !== false;
   bersih.presensiBukaMenit = menit(patch.presensiBukaMenit, 60, 1440);
   bersih.presensiTutupMenit = menit(patch.presensiTutupMenit, 120, 2880);
+  bersih.tambahanJam = jamSah(patch.tambahanJam, "18:00");
   cacheOpsi = null;
+  // relawanVersi tidak ikut diubah dari form pengaturan (ada tombol "Ganti link" sendiri).
+  const { relawanVersi: _abaikan, ...simpan } = bersih;
+  void _abaikan;
   await adminDb()
     .collection("config")
     .doc("umum")
-    .set({ ...bersih, updatedAt: new Date().toISOString(), updatedBy: by });
+    .set({ ...simpan, updatedAt: new Date().toISOString(), updatedBy: by }, { merge: true });
   return getSettings();
 }
 
@@ -122,12 +142,31 @@ export function validasiLinkGrup(v: string): string {
 }
 
 /** Jendela presensi dari pengaturan admin; ditahan 30 detik di memori supaya hemat baca. */
-let cacheOpsi: { at: number; v: { awalMenit: number; akhirMenit: number } } | null = null;
-export async function opsiWaktu(): Promise<{ awalMenit: number; akhirMenit: number }> {
+type OpsiCepat = { awalMenit: number; akhirMenit: number; tambahanJam: string; relawanVersi: number };
+let cacheOpsi: { at: number; v: OpsiCepat } | null = null;
+export async function opsiWaktu(): Promise<OpsiCepat> {
   const now = Date.now();
   if (cacheOpsi && now - cacheOpsi.at < 30_000) return cacheOpsi.v;
   const s = await getSettings();
-  const v = { awalMenit: s.presensiBukaMenit, akhirMenit: s.presensiTutupMenit };
+  const v = {
+    awalMenit: s.presensiBukaMenit,
+    akhirMenit: s.presensiTutupMenit,
+    tambahanJam: s.tambahanJam,
+    relawanVersi: s.relawanVersi,
+  };
   cacheOpsi = { at: now, v };
   return v;
+}
+
+/** Ganti link relawan (semua jadwal): link lama langsung tidak berlaku. */
+export async function gantiLinkRelawan(by: string): Promise<number> {
+  const ref = adminDb().collection("config").doc("umum");
+  const baru = await adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const v = Math.max(1, Math.floor(Number(snap.get("relawanVersi")) || 1)) + 1;
+    tx.set(ref, { relawanVersi: v, updatedAt: new Date().toISOString(), updatedBy: by }, { merge: true });
+    return v;
+  });
+  cacheOpsi = null;
+  return baru;
 }

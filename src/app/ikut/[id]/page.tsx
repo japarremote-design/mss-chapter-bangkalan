@@ -19,6 +19,7 @@ type Sesi = {
   full: boolean;
   lewat?: boolean;
   absen?: string;
+  tambahan?: boolean;
   names: string[];
 };
 type Week = { id: string; label: string; open: boolean };
@@ -69,6 +70,7 @@ function Ikut() {
 
   // Siapa saya — disimpan di HP supaya tidak perlu cari nama tiap buka link.
   const [me, setMe] = useState<Saya | null>(null);
+  const [jamTambahan, setJamTambahan] = useState("18.00");
   // Calon "saya" yang menunggu konfirmasi 4 digit terakhir WA.
   const [konfirmasi, setKonfirmasi] = useState<Saya | null>(null);
   const [digit, setDigit] = useState("");
@@ -99,6 +101,7 @@ function Ikut() {
         if (!r.ok) throw new Error(d.error);
         setWeek(d.week);
         setSessions(d.sessions);
+        if (d.jamTambahan) setJamTambahan(d.jamTambahan);
       })
       .catch((e) => setError(e.message));
   }, [weekId, token]);
@@ -395,6 +398,7 @@ function Ikut() {
             {joined.length > 0 && (
               <p className="mb-3 rounded-lg bg-[var(--accent-soft)] p-2 text-xs text-[var(--ink)]">
                 Kamu sudah memilih 1 sesi. Mau ganti? Tekan <b>Batal ikut</b> dulu di sesi itu, lalu pilih sesi lain.
+                Mulai <b>H-1 pukul {jamTambahan}</b>, sesi yang masih ada slot boleh kamu ikuti sebagai <b>tambahan</b>.
               </p>
             )}
 
@@ -404,7 +408,8 @@ function Ikut() {
                 const penuh = s.quota > 0 && s.rsvpCount >= s.quota && !ikut;
                 const lewat = Boolean(s.lewat);
                 // Satu orang hanya bisa ikut 1 sesi per jadwal.
-                const pilihLain = joined.length > 0 && !ikut;
+                const pilihLain = joined.length > 0 && !ikut && !s.tambahan;
+                const ikutTambahan = joined.length > 0 && !ikut && Boolean(s.tambahan);
                 return (
                   <div key={s.id} className="panel p-4">
                     <div className="flex items-start gap-3">
@@ -445,8 +450,10 @@ function Ikut() {
                               : pilihLain
                                 ? "Sudah pilih sesi lain"
                                 : penuh
-                                ? "Penuh"
-                                : "Ikut"}
+                                  ? "Penuh"
+                                  : ikutTambahan
+                                    ? "Ikut (tambahan)"
+                                    : "Ikut"}
                       </button>
                     </div>
                     {s.absen && !lewat && (
