@@ -123,6 +123,11 @@ function Daftar() {
                       {buka === p.id ? "▾" : "▸"} {p.name}
                       {p.nickname ? ` (${p.nickname})` : ""}
                     </button>
+                    {p.phone && (
+                      <div className="text-xs">
+                        <NomorWa nomor={p.phone} />
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs">{p.code}</td>
                   <td className="px-4 py-2.5 text-xs">{p.tftInfo || "—"}</td>
