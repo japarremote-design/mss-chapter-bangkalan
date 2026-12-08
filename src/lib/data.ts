@@ -366,28 +366,59 @@ export async function namaNgelist(
     const peta: NamaNgelist = {};
     for (const d of rsvp.docs) {
       const r = d.data() as RsvpEntry;
-      peta[d.id] = { n: r.name, at: r.at };
+      peta[d.id] = { n: String(r.name ?? ""), at: String(r.at ?? "") };
     }
     tx.update(doc.ref, { rsvpNama: peta, rsvpNamaLengkap: true });
     return peta;
   });
 }
 
+/**
+ * Samakan angka "ikut" (rsvpCount) & daftar nama di dokumen sesi dengan isi
+ * daftar ngelist yang sebenarnya. Dipanggil saat admin membuka rincian sesi,
+ * supaya angka di daftar sesi dan di rincian selalu sama.
+ */
+export async function sinkronRsvp(sessionId: string): Promise<RsvpEntry[]> {
+  const db = adminDb();
+  const ref = db.collection("sessions").doc(sessionId);
+  return db.runTransaction(async (tx) => {
+    const [snap, rsvp] = await Promise.all([tx.get(ref), tx.get(ref.collection("rsvp"))]);
+    const daftar = rsvp.docs
+      .map((d) => {
+        const r = d.data() as RsvpEntry;
+        return { ...r, memberId: r.memberId ?? d.id, at: String(r.at ?? "") };
+      })
+      .sort((a, b) => a.at.localeCompare(b.at));
+    if (snap.exists) {
+      const peta: NamaNgelist = {};
+      for (const r of daftar) peta[r.memberId] = { n: String(r.name ?? ""), at: r.at };
+      const lama = (snap.get("rsvpNama") as NamaNgelist | undefined) ?? {};
+      const beda =
+        Number(snap.get("rsvpCount") ?? 0) !== daftar.length ||
+        snap.get("rsvpNamaLengkap") !== true ||
+        Object.keys(lama).length !== daftar.length;
+      if (beda) tx.update(ref, { rsvpCount: daftar.length, rsvpNama: peta, rsvpNamaLengkap: true });
+    }
+    return daftar;
+  });
+}
+
 /** Nama-nama yang ngelist, urut waktu ngelist. */
 export function urutNama(peta: NamaNgelist): string[] {
   return Object.values(peta)
-    .sort((a, b) => a.at.localeCompare(b.at))
+    .sort((a, b) => String(a.at ?? "").localeCompare(String(b.at ?? "")))
     .map((x) => x.n);
 }
 
 export async function listRsvp(sessionId: string): Promise<RsvpEntry[]> {
-  const snap = await adminDb()
-    .collection("sessions")
-    .doc(sessionId)
-    .collection("rsvp")
-    .orderBy("at")
-    .get();
-  return snap.docs.map((d) => d.data() as RsvpEntry);
+  // Tanpa orderBy di query: dokumen yang tidak punya field "at" tetap ikut terhitung.
+  const snap = await adminDb().collection("sessions").doc(sessionId).collection("rsvp").get();
+  return snap.docs
+    .map((d) => {
+      const r = d.data() as RsvpEntry;
+      return { ...r, memberId: r.memberId ?? d.id, at: String(r.at ?? "") };
+    })
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /**

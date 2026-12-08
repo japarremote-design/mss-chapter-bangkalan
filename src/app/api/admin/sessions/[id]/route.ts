@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError, requireAdmin } from "@/lib/auth";
-import { listRsvp, sessionFromDoc, sesiSig } from "@/lib/data";
+import { sesiSig, sessionFromDoc, sinkronRsvp } from "@/lib/data";
 import { currentToken, linkToken, TOKEN_WINDOW_MS } from "@/lib/token";
 import type { AttendanceRecord } from "@/lib/types";
 
@@ -28,10 +28,11 @@ export async function GET(req: Request, { params }: Ctx) {
       });
     }
 
-    const [snap, attendance, rsvp] = await Promise.all([
+    // sinkronRsvp sekalian membetulkan angka "ikut" di dokumen sesi kalau tidak cocok.
+    const rsvp = await sinkronRsvp(id);
+    const [snap, attendance] = await Promise.all([
       ref.get(),
       ref.collection("attendance").orderBy("at", "desc").get(),
-      listRsvp(id),
     ]);
     if (!snap.exists) throw new HttpError(404, "Sesi tidak ditemukan.");
 
