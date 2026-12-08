@@ -261,23 +261,42 @@ export function weekFromDoc(
  * Daftar ikut latihan (RSVP). Idempoten — kalau sudah terdaftar, tidak dobel.
  * Menolak kalau kuota sesi sudah penuh.
  */
+/**
+ * Semua dokumen ngelist milik satu member di satu sesi. Biasanya id dokumen = id member,
+ * tapi data lama bisa saja tersimpan dengan id lain — jadi dicari juga lewat field memberId.
+ */
+async function rsvpMilik(
+  tx: FirebaseFirestore.Transaction,
+  sessionRef: FirebaseFirestore.DocumentReference,
+  memberId: string
+): Promise<FirebaseFirestore.DocumentSnapshot[]> {
+  const col = sessionRef.collection("rsvp");
+  const [byId, byField] = await Promise.all([tx.get(col.doc(memberId)), tx.get(col.where("memberId", "==", memberId))]);
+  const hasil = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+  if (byId.exists) hasil.set(byId.ref.path, byId);
+  for (const d of byField.docs) hasil.set(d.ref.path, d);
+  return [...hasil.values()];
+}
+
 export async function joinSession(sessionId: string, memberId: string, sesiLainIds: string[] = []) {
   const db = adminDb();
   const sessionRef = db.collection("sessions").doc(sessionId);
   const memberRef = db.collection("members").doc(memberId);
   const rsvpRef = sessionRef.collection("rsvp").doc(memberId);
-  const lainRefs = sesiLainIds
+  const lainSesi = sesiLainIds
     .filter((id) => id !== sessionId)
-    .map((id) => db.collection("sessions").doc(id).collection("rsvp").doc(memberId));
+    .map((id) => db.collection("sessions").doc(id));
 
   const wo = await opsiWaktu();
   return db.runTransaction(async (tx) => {
-    const [sessionSnap, memberSnap, rsvpSnap, ...lainSnaps] = await Promise.all([
+    const [sessionSnap, memberSnap, milik, ...milikLain] = await Promise.all([
       tx.get(sessionRef),
       tx.get(memberRef),
-      tx.get(rsvpRef),
-      ...lainRefs.map((r) => tx.get(r)),
+      rsvpMilik(tx, sessionRef, memberId),
+      ...lainSesi.map((r) => rsvpMilik(tx, r, memberId)),
     ]);
+    const rsvpSnap = { exists: milik.length > 0 };
+    const lainSnaps = milikLain.map((m) => ({ exists: m.length > 0 }));
     if (!sessionSnap.exists || sessionSnap.get("deletedAt")) throw new HttpError(404, "Sesi latihan tidak ditemukan.");
     if (!memberSnap.exists || memberSnap.get("deletedAt")) throw new HttpError(404, "Data member tidak ditemukan.");
 
@@ -326,25 +345,31 @@ export async function joinSession(sessionId: string, memberId: string, sesiLainI
   });
 }
 
-/** Batal ikut. Tidak bisa dibatalkan kalau sudah terlanjur hadir. */
+/**
+ * Batal ikut. Tidak bisa dibatalkan kalau sudah terlanjur hadir.
+ * Menghapus SEMUA dokumen ngelist milik member itu (termasuk data lama dengan id lain),
+ * lalu angka & daftar nama di dokumen sesi disamakan lagi dengan isi sebenarnya.
+ */
 export async function leaveSession(sessionId: string, memberId: string) {
   const db = adminDb();
   const sessionRef = db.collection("sessions").doc(sessionId);
-  const rsvpRef = sessionRef.collection("rsvp").doc(memberId);
 
-  return db.runTransaction(async (tx) => {
-    const snap = await tx.get(rsvpRef);
-    if (!snap.exists) return { removed: false };
-    if ((snap.data() as RsvpEntry).attended) {
+  const hasil = await db.runTransaction(async (tx) => {
+    const milik = await rsvpMilik(tx, sessionRef, memberId);
+    if (milik.some((d) => (d.data() as RsvpEntry).attended)) {
       throw new HttpError(409, "Kehadiranmu sudah tercatat, tidak bisa dibatalkan.");
     }
-    tx.delete(rsvpRef);
-    tx.update(sessionRef, {
-      rsvpCount: FieldValue.increment(-1),
+    for (const d of milik) tx.delete(d.ref);
+    const hapusNama: Record<string, FirebaseFirestore.FieldValue> = {
       [`rsvpNama.${memberId}`]: FieldValue.delete(),
-    });
-    return { removed: true };
+    };
+    for (const d of milik) hapusNama[`rsvpNama.${d.id}`] = FieldValue.delete();
+    tx.update(sessionRef, hapusNama);
+    return { removed: milik.length > 0 };
   });
+  // Angka "ikut" dihitung ulang dari daftar yang tersisa (aman dari selisih).
+  await sinkronRsvp(sessionId);
+  return hasil;
 }
 
 /**
@@ -436,16 +461,18 @@ export async function recordAttendance(opts: {
   const sessionRef = db.collection("sessions").doc(opts.sessionId);
   const memberRef = db.collection("members").doc(opts.memberId);
   const recordRef = sessionRef.collection("attendance").doc(opts.memberId);
-  const rsvpRef = sessionRef.collection("rsvp").doc(opts.memberId);
+  const rsvpRefBaru = sessionRef.collection("rsvp").doc(opts.memberId);
 
   const wo = await opsiWaktu();
   const hasil = await db.runTransaction(async (tx) => {
-    const [sessionSnap, memberSnap, recordSnap, rsvpSnap] = await Promise.all([
+    const [sessionSnap, memberSnap, recordSnap, milik] = await Promise.all([
       tx.get(sessionRef),
       tx.get(memberRef),
       tx.get(recordRef),
-      tx.get(rsvpRef),
+      rsvpMilik(tx, sessionRef, opts.memberId),
     ]);
+    const rsvpSnap = { exists: milik.length > 0 };
+    const rsvpRef = milik[0]?.ref ?? rsvpRefBaru;
 
     if (!sessionSnap.exists || sessionSnap.get("deletedAt")) throw new HttpError(404, "Sesi latihan tidak ditemukan.");
     if (!memberSnap.exists || memberSnap.get("deletedAt")) throw new HttpError(404, "Data member tidak ditemukan.");

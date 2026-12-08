@@ -110,6 +110,12 @@ export async function POST(req: Request) {
 
     if (action === "batal") {
       const res = await leaveSession(sessionId, memberId);
+      if (!res.removed) {
+        throw new HttpError(
+          404,
+          "Namamu tidak ditemukan di daftar sesi ini. Kalau namamu masih terlihat di daftar, hubungi admin untuk dibatalkan."
+        );
+      }
       return Response.json({ ok: true, joined: false, ...res });
     }
 
