@@ -394,14 +394,21 @@ function Ikut() {
             ) : (
               <>
             <p className="mb-2 text-sm text-[var(--muted)]">
-              Pilih sesi yang mau kamu ikuti minggu ini:
+              Pilih <b>satu</b> sesi yang mau kamu ikuti minggu ini:
             </p>
+            {joined.length > 0 && (
+              <p className="mb-3 rounded-lg bg-[var(--accent-soft)] p-2 text-xs text-[var(--ink)]">
+                Kamu sudah memilih 1 sesi. Mau ganti? Tekan <b>Batal ikut</b> dulu di sesi itu, lalu pilih sesi lain.
+              </p>
+            )}
 
             <div className="space-y-3">
               {sessions.map((s) => {
                 const ikut = joined.includes(s.id);
                 const penuh = s.quota > 0 && s.rsvpCount >= s.quota && !ikut;
                 const lewat = Boolean(s.lewat);
+                // Satu orang hanya bisa ikut 1 sesi per jadwal.
+                const pilihLain = joined.length > 0 && !ikut;
                 return (
                   <div key={s.id} className="panel p-4">
                     <div className="flex items-start gap-3">
@@ -427,7 +434,7 @@ function Ikut() {
                         </p>
                       </div>
                       <button
-                        disabled={busyId === s.id || lewat || (penuh && !ikut) || !s.open}
+                        disabled={busyId === s.id || lewat || (penuh && !ikut) || !s.open || pilihLain || busyId !== ""}
                         onClick={() => toggle(s)}
                         className={`btn ml-auto shrink-0 px-3 py-1.5 text-xs ${
                           ikut ? "btn-ghost" : "btn-primary"
@@ -439,7 +446,9 @@ function Ikut() {
                             ? "Sudah lewat"
                             : ikut
                               ? "Batal ikut"
-                              : penuh
+                              : pilihLain
+                                ? "Sudah pilih sesi lain"
+                                : penuh
                                 ? "Penuh"
                                 : "Ikut"}
                       </button>

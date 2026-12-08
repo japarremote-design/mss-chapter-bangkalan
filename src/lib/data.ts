@@ -261,24 +261,36 @@ export function weekFromDoc(
  * Daftar ikut latihan (RSVP). Idempoten — kalau sudah terdaftar, tidak dobel.
  * Menolak kalau kuota sesi sudah penuh.
  */
-export async function joinSession(sessionId: string, memberId: string) {
+export async function joinSession(sessionId: string, memberId: string, sesiLainIds: string[] = []) {
   const db = adminDb();
   const sessionRef = db.collection("sessions").doc(sessionId);
   const memberRef = db.collection("members").doc(memberId);
   const rsvpRef = sessionRef.collection("rsvp").doc(memberId);
+  const lainRefs = sesiLainIds
+    .filter((id) => id !== sessionId)
+    .map((id) => db.collection("sessions").doc(id).collection("rsvp").doc(memberId));
 
   const wo = await opsiWaktu();
   return db.runTransaction(async (tx) => {
-    const [sessionSnap, memberSnap, rsvpSnap] = await Promise.all([
+    const [sessionSnap, memberSnap, rsvpSnap, ...lainSnaps] = await Promise.all([
       tx.get(sessionRef),
       tx.get(memberRef),
       tx.get(rsvpRef),
+      ...lainRefs.map((r) => tx.get(r)),
     ]);
     if (!sessionSnap.exists || sessionSnap.get("deletedAt")) throw new HttpError(404, "Sesi latihan tidak ditemukan.");
     if (!memberSnap.exists || memberSnap.get("deletedAt")) throw new HttpError(404, "Data member tidak ditemukan.");
 
     const session = sessionFromDoc(sessionSnap);
     if (rsvpSnap.exists) return { alreadyIn: true, session };
+
+    // Satu orang hanya boleh ngelist 1 latihan per paket jadwal (minggu).
+    if (lainSnaps.some((x) => x.exists)) {
+      throw new HttpError(
+        409,
+        "Kamu sudah ngelist di sesi lain minggu ini. Satu orang hanya bisa ikut 1 latihan per jadwal — batalkan dulu sesi itu kalau mau ganti."
+      );
+    }
 
     const waktu = cekWaktuPresensi(session.date, session.startTime ?? "", wo);
     if (!waktu.boleh && waktu.alasan === "lewat") {

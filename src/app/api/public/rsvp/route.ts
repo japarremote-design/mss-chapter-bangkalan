@@ -109,7 +109,9 @@ export async function POST(req: Request) {
     }
 
     if (action === "ikut") {
-      const res = await joinSession(sessionId, memberId);
+      const sesiMinggu = await adminDb().collection("sessions").where("weekId", "==", weekId).select("deletedAt").get();
+      const lainIds = sesiMinggu.docs.filter((d) => !d.get("deletedAt")).map((d) => d.id);
+      const res = await joinSession(sessionId, memberId, lainIds);
       return Response.json({ ok: true, joined: true, alreadyIn: res.alreadyIn });
     }
 
