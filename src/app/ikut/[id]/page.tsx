@@ -218,11 +218,21 @@ function Ikut() {
       await post({ action: sudah ? "batal" : "ikut", sessionId: s.id, memberId: me.id, bukti: me.bukti });
       setJoined((prev) => (sudah ? prev.filter((x) => x !== s.id) : [...prev, s.id]));
       toast(sudah ? "Kamu batal ikut sesi ini" : "Namamu sudah masuk daftar ✓", sudah ? "info" : "sukses");
+      // Perbarui angka & daftar nama langsung di layar…
       setSessions((prev) =>
-        prev.map((x) =>
-          x.id === s.id ? { ...x, rsvpCount: x.rsvpCount + (sudah ? -1 : 1) } : x
-        )
+        prev.map((x) => {
+          if (x.id !== s.id) return x;
+          const names = sudah
+            ? (() => {
+                const i = x.names.lastIndexOf(me.name);
+                return i >= 0 ? [...x.names.slice(0, i), ...x.names.slice(i + 1)] : x.names;
+              })()
+            : [...x.names, me.name];
+          return { ...x, rsvpCount: x.rsvpCount + (sudah ? -1 : 1), names };
+        })
       );
+      // …lalu ambil data terbaru dari server (lewati cache).
+      muatSesi(true);
     } catch (err) {
       setError((err as Error).message);
       toast((err as Error).message, "gagal");
