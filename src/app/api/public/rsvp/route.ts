@@ -75,7 +75,12 @@ export async function POST(req: Request) {
         );
       }
       salahKonfirmasi.delete(memberId);
-      return Response.json({ ok: true, bukti: buktiMember(memberId) });
+      return Response.json({
+        ok: true,
+        bukti: buktiMember(memberId),
+        verifikasi: bacaVerifikasi(snap.get("verifikasi")),
+        catatan: String(snap.get("verifikasiCatatan") ?? ""),
+      });
     }
 
     // Jalan pintas "daftar cukup nama + nomor" sengaja ditutup: yang ngelist
@@ -131,6 +136,10 @@ export async function GET(req: Request) {
       throw new HttpError(401, "Link tidak valid.");
     }
     if (!memberId) return Response.json({ joined: [] });
+    // Data pribadi (status verifikasi, catatan pengurus) hanya untuk yang sudah konfirmasi 4 digit WA.
+    if (!verifyBuktiMember(memberId, url.searchParams.get("bukti") ?? "")) {
+      return Response.json({ perluKonfirmasi: true, joined: [] }, { status: 403 });
+    }
 
     const db = adminDb();
     // Status verifikasi dibaca ulang tiap kali halaman dibuka — pilihan "siapa

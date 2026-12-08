@@ -19,6 +19,10 @@ export async function POST(req: Request) {
     if (phone.replace(/\D/g, "").length < 8) {
       throw new HttpError(400, "Nomor WhatsApp wajib diisi.");
     }
+    // Nama wajib diisi supaya nomor HP saja tidak cukup untuk mengintip kode & nama orang lain.
+    if (name.length < 3) {
+      throw new HttpError(400, "Isi nama (minimal 3 huruf) sesuai yang didaftarkan.");
+    }
 
     const snap = await adminDb().collection("members").where("phone", "==", phone).limit(1).get();
     if (snap.empty) {
@@ -29,7 +33,7 @@ export async function POST(req: Request) {
     if (m.deletedAt) {
       throw new HttpError(404, "Tidak ditemukan. Cek lagi nomornya, atau hubungi admin.");
     }
-    const namaCocok = name.length < 2 || String(m.name ?? "").toLowerCase().includes(name);
+    const namaCocok = String(m.name ?? "").toLowerCase().includes(name);
     if (!namaCocok) {
       throw new HttpError(404, "Nama dan nomor tidak cocok. Hubungi admin kalau yakin sudah terdata.");
     }

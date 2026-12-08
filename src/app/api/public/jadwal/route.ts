@@ -28,7 +28,8 @@ export async function GET(req: Request) {
       Response.json(legacy, { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } })
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Gagal memuat jadwal.";
+    console.error(err);
+    const message = "Gagal memuat jadwal.";
     return withCors(req, Response.json({ error: message }, { status: 500 }));
   }
 }

@@ -4,13 +4,15 @@ import { getSettings } from "@/lib/settings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Link grup WhatsApp untuk ditampilkan di halaman publik. */
+/**
+ * Pengaturan untuk halaman publik. Link grup WA MEMBER sengaja tidak ikut —
+ * hanya diberikan ke yang selesai mengisi pendataan member (lihat daftar-member).
+ */
 export async function GET() {
   try {
     const s = await getSettings();
     return Response.json({
       waGroupCalon: s.waGroupCalon,
-      waGroupMember: s.waGroupMember,
       pesanPembuka: s.pesanPembuka,
       pesanCatatan: s.pesanCatatan,
       htmDefault: s.htmDefault,

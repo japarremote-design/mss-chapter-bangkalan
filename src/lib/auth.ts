@@ -41,6 +41,7 @@ export function errorResponse(err: unknown) {
   if (err instanceof HttpError) {
     return Response.json({ error: err.message }, { status: err.status });
   }
-  const message = err instanceof Error ? err.message : "Terjadi kesalahan.";
-  return Response.json({ error: message }, { status: 500 });
+  // Detail error internal (Firestore, dll.) hanya dicatat di log server, tidak dikirim ke browser.
+  console.error(err);
+  return Response.json({ error: "Terjadi kesalahan di server. Coba lagi sebentar lagi." }, { status: 500 });
 }

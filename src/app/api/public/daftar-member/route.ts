@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { createUniqueCode, resetIndeksNama } from "@/lib/data";
 import { preflight, withCors } from "@/lib/cors";
+import { getSettings } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
           ok: true,
           success: true,
           code,
+          waGroupMember: (await getSettings()).waGroupMember,
           message: "Barakallah! Data kamu sebagai member MSS sudah tersimpan.",
         },
         { status: 201 }

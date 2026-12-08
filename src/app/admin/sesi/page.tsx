@@ -119,6 +119,14 @@ function Sesi() {
     setMingguBuka(kini);
   }
   const grup = useGrupWa();
+  // Link grup member tidak dibuka ke publik, jadi admin mengambilnya dari pengaturan admin.
+  const [grupMember, setGrupMember] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    api<{ settings: { waGroupMember: string } }>("/api/admin/pengaturan")
+      .then((d) => setGrupMember(d.settings.waGroupMember))
+      .catch(() => {});
+  }, [user, api]);
 
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -394,9 +402,9 @@ function Sesi() {
                   Buka grup calon
                 </a>
               )}
-              {grup.member && (
+              {grupMember && (
                 <a
-                  href={grup.member}
+                  href={grupMember}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[var(--accent)]"

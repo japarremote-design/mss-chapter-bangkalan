@@ -562,7 +562,9 @@ export async function cariNama(q: string, batas = 12) {
     .filter((m) => m.name.toLowerCase().includes(kunci))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, batas)
-    .map(({ id, name, status, verifikasi, catatan }) => ({ id, name, status, verifikasi, catatan }));
+    // Hanya nama & status: status verifikasi dan catatan pengurus baru diberikan
+    // setelah orangnya membuktikan dirinya (4 digit WA) — supaya tidak bisa diintip orang lain.
+    .map(({ id, name, status }) => ({ id, name, status }));
 }
 
 /**

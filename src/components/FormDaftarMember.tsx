@@ -5,7 +5,7 @@ import { ADMIN_CONTACTS, waLink } from "@/lib/config";
 import { useGrupWa } from "./useGrupWa";
 import { Qr } from "./Qr";
 
-type Sukses = { code: string; name: string; adminPhone: string };
+type Sukses = { code: string; name: string; adminPhone: string; grupMember?: string };
 
 const KOSONG = {
   name: "",
@@ -129,7 +129,7 @@ export function FormDaftarMember() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? data.message ?? "Gagal menyimpan data.");
-      setSukses({ code: data.code, name: form.name, adminPhone: form.admin });
+      setSukses({ code: data.code, name: form.name, adminPhone: form.admin, grupMember: data.waGroupMember ?? "" });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -331,6 +331,7 @@ export function FormDaftarMember() {
 
 function Selesai({ sukses }: { sukses: Sukses }) {
   const grup = useGrupWa();
+  const linkGrupMember = sukses.grupMember || grup.member;
   const pesan = `Assalamualaikum Admin, saya ${sukses.name} (kode ${sukses.code}) sudah mengisi pendataan ulang member di website. Mohon konfirmasinya ya, syukron!`;
   return (
     <div className="panel overflow-hidden p-0">
@@ -373,9 +374,9 @@ function Selesai({ sukses }: { sukses: Sukses }) {
 
         <p className="mt-5 mb-2 text-sm font-semibold">Langkah terakhir:</p>
         <div className="space-y-2">
-          {grup.member && (
+          {linkGrupMember && (
             <a
-              href={grup.member}
+              href={linkGrupMember}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary w-full"
@@ -387,7 +388,7 @@ function Selesai({ sukses }: { sukses: Sukses }) {
             href={waLink(sukses.adminPhone, pesan)}
             target="_blank"
             rel="noopener noreferrer"
-            className={`btn w-full ${grup.member ? "btn-ghost" : "btn-primary"}`}
+            className={`btn w-full ${linkGrupMember ? "btn-ghost" : "btn-primary"}`}
           >
             Konfirmasi ke WhatsApp admin
           </a>

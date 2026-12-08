@@ -120,10 +120,14 @@ function Ikut() {
       return;
     }
     fetch(
-      `/api/public/rsvp?weekId=${weekId}&memberId=${me.id}&k=${encodeURIComponent(token)}`
+      `/api/public/rsvp?weekId=${weekId}&memberId=${me.id}&k=${encodeURIComponent(token)}&bukti=${encodeURIComponent(me.bukti)}`
     )
       .then((r) => r.json())
       .then((d) => {
+        if (d.perluKonfirmasi) {
+          mintaKonfirmasi(me);
+          return;
+        }
         setJoined(d.joined ?? []);
         // Perbarui status verifikasi yang tersimpan di HP.
         if (d.verifikasi && d.verifikasi !== me.verifikasi) {
@@ -165,7 +169,7 @@ function Ikut() {
   }
 
   function pilih(k: Kandidat) {
-    const m: Saya = { id: k.id, name: k.name, verifikasi: k.verifikasi, catatan: k.catatan };
+    const m: Saya = { id: k.id, name: k.name };
     mintaKonfirmasi(m);
   }
 
@@ -175,7 +179,12 @@ function Ikut() {
     setPesanDigit("");
     try {
       const d = await post({ action: "konfirmasi", memberId: konfirmasi.id, digit });
-      const m = { ...konfirmasi, bukti: d.bukti as string };
+      const m: Saya = {
+        ...konfirmasi,
+        bukti: d.bukti as string,
+        verifikasi: d.verifikasi as Verifikasi,
+        catatan: (d.catatan as string) ?? "",
+      };
       setKonfirmasi(null);
       setDigit("");
       pilihSaya(m);
@@ -305,24 +314,8 @@ function Ikut() {
                     className="flex w-full items-center gap-2 py-2.5 text-left hover:text-[var(--accent)]"
                   >
                     <span className="font-medium">{k.name}</span>
-                    <span
-                      className={`badge ml-auto ${
-                        k.verifikasi && k.verifikasi !== "disetujui"
-                          ? "badge-calon"
-                          : k.status === "member"
-                            ? "badge-member"
-                            : "badge-calon"
-                      }`}
-                    >
-                      {k.verifikasi === "menunggu"
-                        ? "BELUM DIVERIFIKASI"
-                        : k.verifikasi === "ditunda"
-                          ? "DITUNDA"
-                          : k.verifikasi === "ditolak"
-                            ? "TIDAK AKTIF"
-                            : k.status === "member"
-                              ? "MEMBER"
-                              : "CALON"}
+                    <span className={`badge ml-auto ${k.status === "member" ? "badge-member" : "badge-calon"}`}>
+                      {k.status === "member" ? "MEMBER" : "CALON"}
                     </span>
                   </button>
                 </li>

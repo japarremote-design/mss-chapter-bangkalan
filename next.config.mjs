@@ -1,6 +1,24 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          // Cegah halaman dimuat di dalam situs lain (clickjacking).
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Link berisi token (?k=…) tidak ikut terkirim ke situs lain lewat Referer.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Kamera hanya untuk scan QR di situs ini sendiri.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
