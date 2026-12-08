@@ -502,6 +502,8 @@ type BarisIndeks = {
   status: MemberStatus;
   verifikasi: Verifikasi;
   catatan: string;
+  code?: string;
+  phone?: string;
   /** Member yang link grup WA Member-nya belum dikirim (untuk ringkasan dashboard). */
   grupBelum?: boolean;
 };
@@ -514,7 +516,7 @@ function refIndeksNama() {
 async function bangunIndeksNama(): Promise<BarisIndeks[]> {
   const snap = await adminDb()
     .collection("members")
-    .select("name", "status", "verifikasi", "verifikasiCatatan", "deletedAt", "grupMemberDikirimAt")
+    .select("name", "code", "phone", "status", "verifikasi", "verifikasiCatatan", "deletedAt", "grupMemberDikirimAt")
     .get();
   const data: BarisIndeks[] = snap.docs
     .filter((d) => !d.get("deletedAt"))
@@ -524,15 +526,18 @@ async function bangunIndeksNama(): Promise<BarisIndeks[]> {
       status: (d.get("status") as MemberStatus) ?? "calon",
       verifikasi: bacaVerifikasi(d.get("verifikasi")),
       catatan: String(d.get("verifikasiCatatan") ?? ""),
+      code: String(d.get("code") ?? ""),
+      phone: String(d.get("phone") ?? ""),
       grupBelum: d.get("status") === "member" && !d.get("grupMemberDikirimAt"),
     }));
   await refIndeksNama().set({ items: data, builtAt: new Date().toISOString() });
   return data;
 }
 
-async function bacaIndeksNama(): Promise<BarisIndeks[]> {
+async function bacaIndeksNama(segar = false): Promise<BarisIndeks[]> {
   const now = Date.now();
-  if (indeksNama && now - indeksNama.at < INDEKS_MEMORI_MS) return indeksNama.data;
+  // segar: lewati cache memori (halaman admin harus langsung melihat perubahan; tetap 1 baca).
+  if (!segar && indeksNama && now - indeksNama.at < INDEKS_MEMORI_MS) return indeksNama.data;
   const doc = await refIndeksNama().get();
   const data = doc.exists ? ((doc.get("items") as BarisIndeks[]) ?? []) : await bangunIndeksNama();
   indeksNama = { at: now, data };
@@ -548,9 +553,42 @@ export async function cariNama(q: string, batas = 12) {
     .map(({ id, name, status, verifikasi, catatan }) => ({ id, name, status, verifikasi, catatan }));
 }
 
+/**
+ * Satu halaman daftar member untuk admin. Pencarian & filter dilakukan di indeks
+ * (1 baca), lalu hanya member di halaman itu yang dibaca lengkap.
+ */
+export async function halamanMember(opts: { halaman: number; per: number; q: string; filter: string }) {
+  // Indeks lama (sebelum ada kolom kode/HP) dibangun ulang sekali.
+  let data = await bacaIndeksNama(true);
+  if (data.length > 0 && data[0].code === undefined) {
+    await resetIndeksNama();
+    data = await bacaIndeksNama(true);
+  }
+  const needle = opts.q.trim().toLowerCase();
+  const cocok = data
+    .filter(
+      (m) =>
+        (opts.filter !== "member" && opts.filter !== "calon" ? true : m.status === opts.filter) &&
+        (!needle ||
+          m.name.toLowerCase().includes(needle) ||
+          (m.code ?? "").toLowerCase().includes(needle) ||
+          (m.phone ?? "").includes(needle))
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const total = cocok.length;
+  const per = Math.min(100, Math.max(5, opts.per));
+  const maksHalaman = Math.max(1, Math.ceil(total / per));
+  const halaman = Math.min(maksHalaman, Math.max(1, opts.halaman));
+  const ids = cocok.slice((halaman - 1) * per, halaman * per).map((m) => m.id);
+  const db = adminDb();
+  const docs = ids.length ? await db.getAll(...ids.map((id) => db.collection("members").doc(id))) : [];
+  const members = docs.filter((d) => d.exists && !d.get("deletedAt")).map(memberFromDoc);
+  return { members, total, halaman, per };
+}
+
 /** Angka ringkasan dashboard admin dari indeks nama (1 baca, bukan ratusan). */
 export async function ringkasanMember() {
-  const data = await bacaIndeksNama();
+  const data = await bacaIndeksNama(true);
   return {
     member: data.filter((m) => m.status === "member").length,
     calon: data.filter((m) => m.status === "calon").length,

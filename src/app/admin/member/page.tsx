@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { ImporMember } from "@/components/ImporMember";
@@ -35,42 +35,64 @@ function Member() {
   const [grupMember, setGrupMember] = useState("");
   const [showPendataan, setShowPendataan] = useState(false);
   const [origin, setOrigin] = useState("");
+  // Paging: hanya member di halaman ini yang dibaca dari database.
+  const PER = 25;
+  const [halaman, setHalaman] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [qCari, setQCari] = useState("");
+  const [memuat, setMemuat] = useState(false);
+  const [csvBusy, setCsvBusy] = useState(false);
 
   useEffect(() => setOrigin(window.location.origin), []);
   const linkPendataan = `${origin}/daftar-member`;
 
+  // Ketikan pencarian ditunda sebentar supaya tidak memanggil server tiap huruf.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (q.trim() === qCari) return;
+      setQCari(q.trim());
+      setHalaman(1); // pencarian baru → kembali ke halaman 1
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q, qCari]);
+
+  const muat = useCallback(() => {
+    if (!user) return;
+    setMemuat(true);
+    const qs = new URLSearchParams({ halaman: String(halaman), per: String(PER), filter, q: qCari });
+    api<{ members: Member[]; total: number; halaman: number }>(`/api/admin/members?${qs}`)
+      .then((d) => {
+        setMembers(d.members);
+        setTotal(d.total);
+        if (d.halaman !== halaman) setHalaman(d.halaman);
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setMemuat(false));
+  }, [user, api, halaman, filter, qCari]);
+
+  useEffect(() => muat(), [muat]);
+
   useEffect(() => {
     if (!user) return;
-    api<{ members: Member[] }>("/api/admin/members")
-      .then((d) => setMembers(d.members))
-      .catch((e) => setError(e.message));
     api<{ settings: { waGroupMember: string } }>("/api/admin/pengaturan")
       .then((d) => setGrupMember(d.settings.waGroupMember))
       .catch(() => {});
   }, [user, api]);
 
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return members.filter(
-      (m) =>
-        (filter === "semua" || m.status === filter) &&
-        (!needle ||
-          m.name.toLowerCase().includes(needle) ||
-          m.code.toLowerCase().includes(needle) ||
-          (m.phone ?? "").includes(needle))
-    );
-  }, [members, filter, q]);
+  const shown = members;
+  const maksHalaman = Math.max(1, Math.ceil(total / PER));
+  const nomorAwal = (halaman - 1) * PER;
 
   async function tambah(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const d = await api<{ member: Member }>("/api/admin/members", {
+      await api<{ member: Member }>("/api/admin/members", {
         method: "POST",
         body: JSON.stringify(form),
       });
-      setMembers((prev) => [...prev, d.member].sort((a, b) => a.name.localeCompare(b.name)));
+      muat();
       setForm({ name: "", phone: "", address: "", note: "", status: "calon" });
       setShowForm(false);
     } catch (err) {
@@ -80,7 +102,27 @@ function Member() {
     }
   }
 
-  function unduhCsv() {
+  async function unduhCsv() {
+    // CSV tetap berisi SEMUA data yang cocok dengan filter/pencarian (dibaca hanya saat tombol ditekan).
+    setCsvBusy(true);
+    let semua: Member[] = [];
+    try {
+      semua = (await api<{ members: Member[] }>("/api/admin/members")).members;
+    } catch (err) {
+      setError((err as Error).message);
+      setCsvBusy(false);
+      return;
+    }
+    setCsvBusy(false);
+    const needle = qCari.toLowerCase();
+    const terpilih = semua.filter(
+      (m) =>
+        (filter === "semua" || m.status === filter) &&
+        (!needle ||
+          m.name.toLowerCase().includes(needle) ||
+          m.code.toLowerCase().includes(needle) ||
+          (m.phone ?? "").includes(needle))
+    );
     const kolom: [string, (m: Member) => string][] = [
       ["Nama lengkap", (m) => m.name],
       ["Nama panggilan", (m) => m.nickname ?? ""],
@@ -102,7 +144,7 @@ function Member() {
       ["Jumlah hadir", (m) => String(m.attendanceCount)],
       ["Terdaftar", (m) => (m.createdAt ? new Date(m.createdAt).toLocaleDateString("id-ID") : "")],
     ];
-    const rows = [kolom.map((k) => k[0]), ...shown.map((m) => kolom.map((k) => k[1](m)))];
+    const rows = [kolom.map((k) => k[0]), ...terpilih.map((m) => kolom.map((k) => k[1](m)))];
     const csv = rows
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -168,7 +210,7 @@ function Member() {
     if (!confirm(`Hapus ${m.name}? Datanya disembunyikan (masuk menu Sampah) dan bisa dipulihkan kapan saja.`)) return;
     try {
       await api(`/api/admin/members/${m.id}`, { method: "DELETE" });
-      setMembers((prev) => prev.filter((x) => x.id !== m.id));
+      muat();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -178,8 +220,8 @@ function Member() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-bold">Member</h1>
-        <button onClick={unduhCsv} className="btn btn-ghost ml-auto">
-          Unduh CSV
+        <button onClick={unduhCsv} disabled={csvBusy} className="btn btn-ghost ml-auto">
+          {csvBusy ? "Menyiapkan CSV…" : "Unduh CSV"}
         </button>
         <button onClick={() => setShowImpor((v) => !v)} className="btn btn-ghost">
           {showImpor ? "Tutup impor" : "Impor CSV"}
@@ -210,8 +252,7 @@ function Member() {
                 if (!confirm("Tandai SUDAH LAPOR untuk semua member yang mengisi lewat form pendataan ulang?")) return;
                 try {
                   const d = await api<{ diperbarui: number }>("/api/admin/members/tandai-lapor", { method: "POST" });
-                  const l = await api<{ members: Member[] }>("/api/admin/members");
-                  setMembers(l.members);
+                  muat();
                   alert(`${d.diperbarui} member ditandai sudah lapor.`);
                 } catch (err) {
                   setError((err as Error).message);
@@ -244,11 +285,7 @@ function Member() {
       {showImpor && (
         <ImporMember
           api={api}
-          onSelesai={() =>
-            api<{ members: Member[] }>("/api/admin/members")
-              .then((d) => setMembers(d.members))
-              .catch(() => {})
-          }
+          onSelesai={() => muat()}
         />
       )}
 
@@ -325,7 +362,10 @@ function Member() {
         {(["semua", "member", "calon"] as const).map((f) => (
           <button
             key={f}
-            onClick={() => setFilter(f)}
+            onClick={() => {
+              setFilter(f);
+              setHalaman(1);
+            }}
             className={`btn px-3 py-1 text-xs ${filter === f ? "btn-primary" : "btn-ghost"}`}
           >
             {f === "semua" ? "Semua" : f === "member" ? "Member" : "Calon member"}
@@ -345,6 +385,7 @@ function Member() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--line)] text-left text-xs uppercase text-[var(--muted)]">
+              <th className="w-10 px-2 py-2.5 text-right">No</th>
               <th className="px-4 py-2.5">Nama</th>
               <th className="px-4 py-2.5">Kode</th>
               <th className="px-4 py-2.5">Status</th>
@@ -354,9 +395,10 @@ function Member() {
             </tr>
           </thead>
           <tbody>
-            {shown.map((m) => (
+            {shown.map((m, i) => (
               <Fragment key={m.id}>
               <tr className="border-b border-[var(--line)] last:border-0">
+                <td className="px-2 py-2.5 text-right align-top text-xs text-[var(--muted)]">{nomorAwal + i + 1}</td>
                 <td className="px-4 py-2.5">
                   <button
                     onClick={() => setBuka(buka === m.id ? "" : m.id)}
@@ -434,7 +476,7 @@ function Member() {
               </tr>
               {buka === m.id && (
                 <tr className="border-b border-[var(--line)] bg-[var(--accent-soft)]/40">
-                  <td colSpan={6} className="px-4 py-3">
+                  <td colSpan={7} className="px-4 py-3">
                     <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                       <Baris label="Usia" value={m.age} />
                       <Baris label="Jenis kelamin" value={m.gender} />
@@ -514,14 +556,41 @@ function Member() {
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-sm text-[var(--muted)]">
-                  Belum ada data.
+                <td colSpan={7} className="px-4 py-6 text-center text-sm text-[var(--muted)]">
+                  {memuat ? "Memuat…" : "Belum ada data."}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+
+      {total > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-[var(--muted)]">
+            {nomorAwal + 1}–{Math.min(nomorAwal + PER, total)} dari <b className="text-[var(--ink)]">{total}</b>
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              disabled={halaman <= 1 || memuat}
+              onClick={() => setHalaman((h) => h - 1)}
+              className="btn btn-ghost px-3 py-1 text-xs"
+            >
+              ‹ Sebelumnya
+            </button>
+            <span className="text-xs text-[var(--muted)]">
+              Hal. {halaman}/{maksHalaman}
+            </span>
+            <button
+              disabled={halaman >= maksHalaman || memuat}
+              onClick={() => setHalaman((h) => h + 1)}
+              className="btn btn-ghost px-3 py-1 text-xs"
+            >
+              Berikutnya ›
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

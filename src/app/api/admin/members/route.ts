@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError, requireAdmin } from "@/lib/auth";
-import { createUniqueCode, memberFromDoc, resetIndeksNama } from "@/lib/data";
+import { createUniqueCode, halamanMember, memberFromDoc, resetIndeksNama } from "@/lib/data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,17 @@ export async function GET(req: Request) {
         .get();
       const members = snap.docs.map(memberFromDoc).filter((m) => !m.deletedAt);
       return Response.json({ members });
+    }
+    // Daftar Member per halaman (hemat kuota: hanya baca member di halaman itu).
+    if (url.searchParams.has("halaman")) {
+      return Response.json(
+        await halamanMember({
+          halaman: Number(url.searchParams.get("halaman")) || 1,
+          per: Number(url.searchParams.get("per")) || 25,
+          q: url.searchParams.get("q") ?? "",
+          filter: url.searchParams.get("filter") ?? "semua",
+        })
+      );
     }
     const snap = await adminDb().collection("members").orderBy("name").get();
     const dihapus = url.searchParams.get("dihapus") === "1";
