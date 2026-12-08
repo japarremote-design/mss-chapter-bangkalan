@@ -65,14 +65,3 @@ export function verifyBuktiMember(memberId: string, bukti: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Token link relawan untuk SEMUA jadwal. Versi dinaikkan admin untuk mematikan link lama. */
-export function tokenRelawanSemua(versi: number): string {
-  return linkToken(`relawan-semua:${versi}`);
-}
-
-export function verifyRelawanSemua(versi: number, token: string): boolean {
-  if (!token) return false;
-  const a = Buffer.from(tokenRelawanSemua(versi));
-  const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
-}

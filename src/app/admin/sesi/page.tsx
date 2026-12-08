@@ -130,33 +130,6 @@ function Sesi() {
 
   useEffect(() => setOrigin(window.location.origin), []);
 
-  // Link relawan pelatih untuk SEMUA jadwal (cukup dibagikan sekali ke grup relawan).
-  const [tokenRelawan, setTokenRelawan] = useState("");
-  useEffect(() => {
-    if (!user) return;
-    api<{ token: string }>("/api/admin/relawan-link")
-      .then((d) => setTokenRelawan(d.token))
-      .catch(() => {});
-  }, [user, api]);
-  const linkRelawanSemua = tokenRelawan ? `${origin}/relawan-latbar?k=${tokenRelawan}` : "";
-
-  async function gantiLinkRelawan() {
-    if (
-      !(await tanya("Link lama langsung tidak bisa dibuka lagi. Link baru perlu dibagikan ulang ke grup relawan.", {
-        judul: "Ganti link relawan?",
-        ya: "Ya, ganti",
-        bahaya: true,
-      }))
-    )
-      return;
-    try {
-      const d = await api<{ token: string }>("/api/admin/relawan-link", { method: "POST" });
-      setTokenRelawan(d.token);
-      toast("Link relawan diganti");
-    } catch (e) {
-      toast((e as Error).message, "gagal");
-    }
-  }
 
   // HTM default dari Pengaturan diisikan ke baris yang masih kosong.
   useEffect(() => {
@@ -260,46 +233,6 @@ function Sesi() {
           Tiap Senin: buat jadwal seminggu di bawah, lalu share linknya ke grup WhatsApp.
         </p>
       </div>
-
-      {linkRelawanSemua && (
-        <div className="panel space-y-2 p-4">
-          <div>
-            <h2 className="font-bold">Link relawan pelatih (semua jadwal)</h2>
-            <p className="text-xs text-[var(--muted)]">
-              Cukup dibagikan sekali ke grup relawan. Isinya jadwal 2 minggu ke depan, siapa saja yang sudah
-              ngelist, dan tombol layar QR tiap sesi.
-            </p>
-          </div>
-          <p className="break-all rounded-lg bg-[var(--accent-soft)] p-2 font-mono text-xs">{linkRelawanSemua}</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => {
-                navigator.clipboard?.writeText(linkRelawanSemua);
-                toast("Link relawan disalin");
-              }}
-              className="btn btn-ghost px-3 py-1 text-xs"
-            >
-              Salin link
-            </button>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(
-                `Link khusus relawan pelatih MSS Bangkalan — jadwal latihan & daftar peserta yang sudah ngelist:\n${linkRelawanSemua}\n\nMohon tidak dibagikan ke peserta.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary px-3 py-1 text-xs"
-            >
-              Share ke WhatsApp
-            </a>
-            <a href={linkRelawanSemua} target="_blank" rel="noopener noreferrer" className="btn btn-ghost px-3 py-1 text-xs">
-              Buka
-            </a>
-            <button onClick={gantiLinkRelawan} className="btn btn-ghost ml-auto px-3 py-1 text-xs text-[var(--danger)]">
-              Ganti link
-            </button>
-          </div>
-        </div>
-      )}
 
       <form onSubmit={buat} className="panel space-y-3 p-4">
         <div>
