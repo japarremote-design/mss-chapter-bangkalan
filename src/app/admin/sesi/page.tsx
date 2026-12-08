@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { useGrupWa } from "@/components/useGrupWa";
-import type { AttendanceRecord, RsvpEntry, TrainingSession, Week } from "@/lib/types";
+import type { AttendanceRecord, Pelatih, RsvpEntry, TrainingSession, Week } from "@/lib/types";
 
 export default function SesiPage() {
   return (
@@ -94,6 +94,20 @@ function Sesi() {
   const [copied, setCopied] = useState("");
   const [info, setInfo] = useState("");
   const [buka, setBuka] = useState("");
+  // Data relawan pelatih untuk dipilih di form jadwal.
+  const [relawan, setRelawan] = useState<string[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    api<{ pelatih: Pelatih[] }>("/api/admin/pelatih")
+      .then((d) =>
+        setRelawan(
+          Array.from(new Set(d.pelatih.map((p) => (p.nickname || p.name).trim()).filter(Boolean))).sort((a, b) =>
+            a.localeCompare(b)
+          )
+        )
+      )
+      .catch(() => {});
+  }, [user, api]);
   // Paket jadwal yang terbuka. null = belum diatur → hanya jadwal teratas (terbaru) yang terbuka.
   const [mingguBuka, setMingguBuka] = useState<Set<string> | null>(null);
   const terbuka = (id: string) => (mingguBuka ? mingguBuka.has(id) : weeks[0]?.id === id);
@@ -249,13 +263,11 @@ function Sesi() {
                   setRows(rows.map((x, j) => (i === j ? { ...x, location: e.target.value } : x)))
                 }
               />
-              <input
-                className="field sm:col-span-2"
-                placeholder="Relawan pelatih"
+              <PilihRelawan
+                className="sm:col-span-2"
+                daftar={relawan}
                 value={r.coach}
-                onChange={(e) =>
-                  setRows(rows.map((x, j) => (i === j ? { ...x, coach: e.target.value } : x)))
-                }
+                onChange={(v) => setRows((prev) => prev.map((x, j) => (i === j ? { ...x, coach: v } : x)))}
               />
               <input
                 className="field sm:col-span-2"
@@ -574,6 +586,110 @@ function RinciBaris({ label, value }: { label: string; value?: string }) {
     <div className="flex gap-2">
       <dt className="w-32 shrink-0 text-xs text-[var(--muted)]">{label}</dt>
       <dd className="text-sm">{value?.trim() || "—"}</dd>
+    </div>
+  );
+}
+
+/**
+ * Pilih relawan pelatih dari data Relawan (bisa lebih dari satu).
+ * Disimpan sebagai teks "Andri + Maria" seperti sebelumnya.
+ */
+function PilihRelawan({
+  daftar,
+  value,
+  onChange,
+  className = "",
+}: {
+  daftar: string[];
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  const [ketik, setKetik] = useState("");
+  const [fokus, setFokus] = useState(false);
+  const terpilih = value
+    .split(/\s*\+\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const sama = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  function tambah(nama: string) {
+    const n = nama.trim();
+    if (!n || terpilih.some((t) => sama(t, n))) return;
+    onChange([...terpilih, n].join(" + "));
+    setKetik("");
+  }
+  function buang(nama: string) {
+    onChange(terpilih.filter((t) => t !== nama).join(" + "));
+  }
+
+  const needle = ketik.trim().toLowerCase();
+  const saran = daftar
+    .filter((d) => !terpilih.some((t) => sama(t, d)))
+    .filter((d) => !needle || d.toLowerCase().includes(needle))
+    .slice(0, 8);
+
+  return (
+    <div className={`relative ${className}`}>
+      <div className="field flex min-h-[2.5rem] flex-wrap items-center gap-1 py-1">
+        {terpilih.map((t) => (
+          <span key={t} className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] py-0.5 pl-2 pr-1 text-xs">
+            {t}
+            <button
+              type="button"
+              onClick={() => buang(t)}
+              className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-red-100 hover:text-[var(--danger)]"
+              title="Hapus"
+            >
+              ✕
+            </button>
+          </span>
+        ))}
+        <input
+          className="min-w-[5rem] flex-1 bg-transparent text-sm outline-none"
+          placeholder={terpilih.length ? "+ relawan" : "Relawan pelatih"}
+          value={ketik}
+          onChange={(e) => setKetik(e.target.value)}
+          onFocus={() => setFokus(true)}
+          onBlur={() => setTimeout(() => setFokus(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              tambah(saran[0] ?? ketik);
+            } else if (e.key === "Backspace" && !ketik && terpilih.length) {
+              buang(terpilih[terpilih.length - 1]);
+            }
+          }}
+        />
+      </div>
+      {fokus && (saran.length > 0 || needle) && (
+        <ul className="absolute left-0 right-0 z-20 mt-1 max-h-60 overflow-auto rounded-xl border border-[var(--line)] bg-white py-1 text-sm shadow-lg">
+          {saran.map((d) => (
+            <li key={d}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => tambah(d)}
+                className="w-full px-3 py-1.5 text-left hover:bg-[var(--accent-soft)]"
+              >
+                {d}
+              </button>
+            </li>
+          ))}
+          {needle && !daftar.some((d) => sama(d, ketik.trim())) && (
+            <li>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => tambah(ketik)}
+                className="w-full px-3 py-1.5 text-left text-xs text-[var(--muted)] hover:bg-[var(--accent-soft)]"
+              >
+                + Tambah &quot;{ketik.trim()}&quot; (belum ada di data Relawan)
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }
