@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
+// Penanda versi aplikasi (berganti tiap deploy) — dipakai untuk memberi tahu HP
+// yang masih membuka versi lama supaya memuat ulang.
+const APP_VERSI = (process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now())).slice(0, 12);
+
 const nextConfig = {
   reactStrictMode: true,
+  env: { APP_VERSI },
   poweredByHeader: false,
   async headers() {
     return [

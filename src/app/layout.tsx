@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { SITE } from "@/lib/config";
 import "./globals.css";
 import { NotifHost } from "@/components/Notif";
+import { CekVersi } from "@/components/CekVersi";
 
 /**
  * URL publik situs — dipakai untuk membuat URL absolut pada tag Open Graph.
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <NotifHost />
+        <CekVersi />
       </body>
     </html>
   );
