@@ -71,7 +71,7 @@ function Pusat() {
         method: "POST",
         body: JSON.stringify({ formUrl, entries }),
       });
-      setInfo("Tersimpan. Member baru akan langsung mendapat formulir pusat yang sudah terisi.");
+      toast("Formulir MSS Pusat tersimpan");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -92,7 +92,7 @@ function Pusat() {
       await api("/api/admin/pusat", { method: "DELETE" });
       setFormUrl("");
       setEntries([]);
-      setInfo("Sambungan diputus. Member tidak lagi diminta mengisi formulir pusat.");
+      toast("Sambungan ke formulir MSS Pusat diputus", "info");
     } catch (err) {
       setError((err as Error).message);
     }

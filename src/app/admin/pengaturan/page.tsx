@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
+import { toast } from "@/components/Notif";
 
 export default function PengaturanPage() {
   return (
@@ -37,7 +38,6 @@ function Pengaturan() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
   const [cadBusy, setCadBusy] = useState(false);
   const [cadInfo, setCadInfo] = useState("");
 
@@ -52,14 +52,13 @@ function Pengaturan() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    setInfo("");
     try {
       const d = await api<{ settings: Settings }>("/api/admin/pengaturan", {
         method: "POST",
         body: JSON.stringify(form),
       });
       setForm(d.settings);
-      setInfo("Tersimpan. Tombol gabung grup di halaman publik langsung ikut berubah.");
+      toast("Pengaturan tersimpan");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -267,11 +266,6 @@ function Pengaturan() {
         </div>
 
         {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
-        {info && (
-          <p className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-800">
-            {info}
-          </p>
-        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button disabled={busy} className="btn btn-primary">
