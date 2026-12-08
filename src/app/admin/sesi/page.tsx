@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { useGrupWa } from "@/components/useGrupWa";
@@ -420,11 +420,27 @@ function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
   const [data, setData] = useState<{ rsvp: RsvpEntry[]; attendance: AttendanceRecord[] } | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const muat = useCallback(() => {
     api<{ rsvp: RsvpEntry[]; attendance: AttendanceRecord[] }>(`/api/admin/sessions/${s.id}`)
       .then((d) => setData({ rsvp: d.rsvp, attendance: d.attendance }))
       .catch((e) => setError(e.message));
   }, [s.id, api]);
+
+  useEffect(() => muat(), [muat]);
+
+  async function batalkan(r: RsvpEntry) {
+    if (!confirm(`Batalkan ${r.name} dari daftar ngelist sesi ini?`)) return;
+    setError("");
+    try {
+      await api(`/api/admin/sessions/${s.id}/rsvp`, {
+        method: "DELETE",
+        body: JSON.stringify({ memberId: r.memberId }),
+      });
+      muat();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   const hadirIds = new Set((data?.attendance ?? []).map((a) => a.memberId));
   const rsvpIds = new Set((data?.rsvp ?? []).map((r) => r.memberId));
@@ -437,7 +453,10 @@ function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
         <RinciBaris label="Kolam" value={s.location} />
         <RinciBaris label="Relawan pelatih" value={s.coaches.join(" + ")} />
         <RinciBaris label="HTM" value={s.fee} />
-        <RinciBaris label="Kuota" value={s.quota > 0 ? `${s.rsvpCount}/${s.quota} terisi` : "Tanpa batas"} />
+        <RinciBaris
+          label="Kuota"
+          value={s.quota > 0 ? `${data ? data.rsvp.length : s.rsvpCount}/${s.quota} terisi` : "Tanpa batas"}
+        />
         <RinciBaris label="Presensi" value={s.open ? "Dibuka" : "Ditutup"} />
       </dl>
 
@@ -460,7 +479,17 @@ function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
                     <span className={`badge ${r.status === "member" ? "badge-member" : "badge-calon"}`}>
                       {r.status === "member" ? "MEMBER" : "CALON"}
                     </span>
-                    {hadirIds.has(r.memberId) && <span className="ml-1 text-xs text-green-700">✓ hadir</span>}
+                    {hadirIds.has(r.memberId) ? (
+                      <span className="ml-1 text-xs text-green-700">✓ hadir</span>
+                    ) : (
+                      <button
+                        onClick={() => batalkan(r)}
+                        title="Batalkan dari daftar ngelist (mis. salah pilih nama)"
+                        className="ml-1 text-xs text-[var(--muted)] hover:text-[var(--danger)]"
+                      >
+                        ✕ batalkan
+                      </button>
+                    )}
                   </li>
                 ))}
               </ol>

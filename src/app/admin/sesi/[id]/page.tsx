@@ -83,6 +83,34 @@ function Detail() {
   const [kuotaIsi, setKuotaIsi] = useState("");
   const [kuotaPesan, setKuotaPesan] = useState("");
 
+  const [ubahPresensi, setUbahPresensi] = useState(false);
+
+  async function aturPresensi(buka: boolean) {
+    if (!buka && !confirm("Tutup presensi sesi ini? Selama ditutup, tidak ada yang bisa dicatat hadir — baik scan QR peserta maupun lewat link relawan pelatih.")) return;
+    setUbahPresensi(true);
+    try {
+      await api(`/api/admin/sessions/${id}`, { method: "PATCH", body: JSON.stringify({ open: buka }) });
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUbahPresensi(false);
+    }
+  }
+
+  async function batalkanNama(r: RsvpEntry) {
+    if (!confirm(`Batalkan ${r.name} dari daftar ngelist sesi ini?`)) return;
+    try {
+      await api(`/api/admin/sessions/${id}/rsvp`, {
+        method: "DELETE",
+        body: JSON.stringify({ memberId: r.memberId }),
+      });
+      load();
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  }
+
   async function simpanKuota() {
     setKuotaPesan("");
     try {
@@ -151,6 +179,13 @@ function Detail() {
         <span className={`badge ${session.open ? "badge-member" : "badge-calon"}`}>
           {session.open ? "PRESENSI DIBUKA" : "PRESENSI DITUTUP"}
         </span>
+        <button
+          disabled={ubahPresensi}
+          onClick={() => aturPresensi(!session.open)}
+          className={`btn px-3 py-1 text-xs ${session.open ? "btn-ghost text-[var(--danger)]" : "btn-primary"}`}
+        >
+          {session.open ? "Tutup presensi" : "Buka presensi"}
+        </button>
         <div className="ml-auto flex gap-2">
           <Link href={`/admin/sesi/${session.id}/scan`} className="btn btn-ghost">
             Mode scan kartu
@@ -234,7 +269,7 @@ function Detail() {
             </>
           ) : (
             <p className="py-12 text-center text-sm text-[var(--muted)]">
-              Presensi ditutup. Buka lagi dari halaman Sesi Latihan.
+              Presensi ditutup. Buka lagi lewat tombol &quot;Buka presensi&quot; di atas.
             </p>
           )}
         </div>
@@ -294,12 +329,19 @@ function Detail() {
                 {belumHadir.map((r) => (
                   <li
                     key={r.memberId}
-                    className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs"
+                    className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] py-1 pl-3 pr-1.5 text-xs"
                   >
                     {r.name}
                     <span className="text-[var(--muted)]">
                       {r.status === "calon" ? " · calon" : ""}
                     </span>
+                    <button
+                      onClick={() => batalkanNama(r)}
+                      title="Batalkan dari daftar ngelist (mis. salah pilih nama)"
+                      className="ml-1 flex h-5 w-5 items-center justify-center rounded-full text-[var(--muted)] hover:bg-red-100 hover:text-[var(--danger)]"
+                    >
+                      ✕
+                    </button>
                   </li>
                 ))}
               </ul>
