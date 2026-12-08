@@ -16,7 +16,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (body.pulihkan === true) {
       const r = adminDb().collection("members").doc(id);
       await r.update({ deletedAt: null, deletedBy: "" });
-      resetIndeksNama();
+      await resetIndeksNama();
       return Response.json({ member: memberFromDoc(await r.get()) });
     }
 
@@ -29,7 +29,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
     const ref = adminDb().collection("members").doc(id);
     await ref.update(patch);
-    resetIndeksNama();
+    await resetIndeksNama();
     const snap = await ref.get();
     return Response.json({ member: memberFromDoc(snap) });
   } catch (err) {
@@ -56,7 +56,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     } else {
       await ref.update({ deletedAt: new Date().toISOString(), deletedBy: admin.email });
     }
-    resetIndeksNama();
+    await resetIndeksNama();
     return Response.json({ ok: true });
   } catch (err) {
     return errorResponse(err);

@@ -9,14 +9,23 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
-    const snap = await adminDb()
-      .collection("weeks")
-      .orderBy("startDate", "desc")
-      .limit(20)
-      .get();
+    // Dimuat bertahap (default 4 jadwal terbaru) supaya hemat kuota baca.
+    const url = new URL(req.url);
+    const minta = Number(url.searchParams.get("limit") ?? 4);
+    const batas = Number.isFinite(minta) ? Math.min(20, Math.max(1, Math.floor(minta))) : 4;
+    const setelahId = url.searchParams.get("setelah");
+    let query = adminDb().collection("weeks").orderBy("startDate", "desc");
+    if (setelahId) {
+      // Pakai snapshot dokumen terakhir supaya jadwal bertanggal sama tidak terlewat.
+      const akhir = await adminDb().collection("weeks").doc(setelahId).get();
+      if (akhir.exists) query = query.startAfter(akhir);
+    }
+    const snap = await query.limit(batas + 1).get();
+    const adaLagi = snap.docs.length > batas;
+    const docs = snap.docs.slice(0, batas);
 
     const weeks = await Promise.all(
-      snap.docs.map(async (doc) => {
+      docs.map(async (doc) => {
         const week = weekFromDoc(doc);
         const sessions = await adminDb()
           .collection("sessions")
@@ -30,7 +39,7 @@ export async function GET(req: Request) {
       })
     );
 
-    return Response.json({ weeks });
+    return Response.json({ weeks, adaLagi });
   } catch (err) {
     return errorResponse(err);
   }

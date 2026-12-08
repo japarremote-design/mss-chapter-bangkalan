@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError, requireAdmin } from "@/lib/auth";
-import { memberFromDoc } from "@/lib/data";
+import { memberFromDoc, resetIndeksNama } from "@/lib/data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +30,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       grupMemberDikirimAt: new Date().toISOString(),
       grupMemberDikirimBy: admin.email,
     });
+    await resetIndeksNama();
 
     return Response.json({ member: memberFromDoc(await ref.get()) });
   } catch (err) {

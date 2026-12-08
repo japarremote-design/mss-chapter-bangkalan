@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       source: "web-pendataan-member",
     });
 
-    resetIndeksNama();
+    await resetIndeksNama();
 
     return withCors(
       req,

@@ -118,7 +118,7 @@ export async function POST(req: Request) {
 
     if (masuk > 0) {
       await batch.commit();
-      resetIndeksNama();
+      await resetIndeksNama();
     }
 
     return Response.json({ masuk, dilewati });

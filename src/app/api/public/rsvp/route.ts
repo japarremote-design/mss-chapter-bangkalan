@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
-import { bacaVerifikasi, cariNama, joinSession, leaveSession } from "@/lib/data";
+import { bacaVerifikasi, cariNama, joinSession, leaveSession, namaNgelist } from "@/lib/data";
 import { buktiMember, verifyBuktiMember, verifyLinkToken } from "@/lib/token";
 
 export const runtime = "nodejs";
@@ -141,8 +141,8 @@ export async function GET(req: Request) {
     const joined: string[] = [];
     await Promise.all(
       sessions.docs.filter((s) => !s.get("deletedAt")).map(async (s) => {
-        const hit = await s.ref.collection("rsvp").doc(memberId).get();
-        if (hit.exists) joined.push(s.id);
+        // Cukup lihat daftar nama di dokumen sesi (tanpa baca dokumen rsvp).
+        if ((await namaNgelist(s))[memberId]) joined.push(s.id);
       })
     );
     return Response.json({ joined, verifikasi, catatan });

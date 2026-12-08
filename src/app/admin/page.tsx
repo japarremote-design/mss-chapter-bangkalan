@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
-import type { Member, TrainingSession } from "@/lib/types";
+import type { TrainingSession } from "@/lib/types";
 
 export default function DashboardPage() {
   return (
@@ -16,29 +16,27 @@ export default function DashboardPage() {
 
 function Dashboard() {
   const { user, api } = useAdmin();
-  const [members, setMembers] = useState<Member[]>([]);
+  const [angka, setAngka] = useState({ member: 0, calon: 0, menunggu: 0, grupBelum: 0 });
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
     Promise.all([
-      api<{ members: Member[] }>("/api/admin/members"),
-      api<{ sessions: TrainingSession[] }>("/api/admin/sessions"),
+      api<typeof angka>("/api/admin/ringkasan"),
+      api<{ sessions: TrainingSession[] }>("/api/admin/sessions?limit=20"),
     ])
       .then(([m, s]) => {
-        setMembers(m.members);
+        setAngka(m);
         setSessions(s.sessions);
       })
       .catch((e) => setError(e.message));
   }, [user, api]);
 
-  const jumlahMember = members.filter((m) => m.status === "member").length;
-  const jumlahCalon = members.filter((m) => m.status === "calon").length;
-  const jumlahMenunggu = members.filter((m) => m.verifikasi === "menunggu").length;
-  const jumlahGrupBelumDikirim = members.filter(
-    (m) => m.status === "member" && !m.grupMemberDikirimAt
-  ).length;
+  const jumlahMember = angka.member;
+  const jumlahCalon = angka.calon;
+  const jumlahMenunggu = angka.menunggu;
+  const jumlahGrupBelumDikirim = angka.grupBelum;
   const sesiTerbuka = sessions.filter((s) => s.open);
 
   return (

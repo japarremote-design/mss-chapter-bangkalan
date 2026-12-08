@@ -84,6 +84,8 @@ function barisAwal(): Baris[] {
 function Sesi() {
   const { user, api } = useAdmin();
   const [weeks, setWeeks] = useState<WeekFull[]>([]);
+  const [adaLagi, setAdaLagi] = useState(false);
+  const [memuatLagi, setMemuatLagi] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [label, setLabel] = useState("");
@@ -113,8 +115,11 @@ function Sesi() {
 
   useEffect(() => {
     if (!user) return;
-    api<{ weeks: WeekFull[] }>("/api/admin/weeks")
-      .then((d) => setWeeks(d.weeks))
+    api<{ weeks: WeekFull[]; adaLagi: boolean }>("/api/admin/weeks")
+      .then((d) => {
+        setWeeks(d.weeks);
+        setAdaLagi(d.adaLagi);
+      })
       .catch((e) => setError(e.message));
   }, [user, api]);
 
@@ -135,8 +140,9 @@ function Sesi() {
           ? `Slot yang sama persis digabung jadi satu latihan: ${hasil.digabung.join(", ")}. Nama relawan pelatih ditambahkan ke sesi yang sudah ada.`
           : ""
       );
-      const d = await api<{ weeks: WeekFull[] }>("/api/admin/weeks");
+      const d = await api<{ weeks: WeekFull[]; adaLagi: boolean }>("/api/admin/weeks");
       setWeeks(d.weeks);
+      setAdaLagi(d.adaLagi);
       setRows(barisAwal());
       setLabel("");
     } catch (err) {
@@ -424,6 +430,30 @@ function Sesi() {
             )}
           </div>
         ))}
+        {adaLagi && (
+          <button
+            disabled={memuatLagi}
+            onClick={async () => {
+              const akhir = weeks[weeks.length - 1];
+              if (!akhir) return;
+              setMemuatLagi(true);
+              try {
+                const d = await api<{ weeks: WeekFull[]; adaLagi: boolean }>(
+                  `/api/admin/weeks?setelah=${encodeURIComponent(akhir.id)}`
+                );
+                setWeeks((prev) => [...prev, ...d.weeks.filter((w) => !prev.some((p) => p.id === w.id))]);
+                setAdaLagi(d.adaLagi);
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setMemuatLagi(false);
+              }
+            }}
+            className="btn btn-ghost w-full"
+          >
+            {memuatLagi ? "Memuat…" : "Tampilkan jadwal yang lebih lama"}
+          </button>
+        )}
         {weeks.length === 0 && (
           <p className="panel p-6 text-center text-sm text-[var(--muted)]">
             Belum ada jadwal mingguan.

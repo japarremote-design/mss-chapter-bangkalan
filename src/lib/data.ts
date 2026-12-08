@@ -303,7 +303,10 @@ export async function joinSession(sessionId: string, memberId: string) {
       attended: false,
     };
     tx.set(rsvpRef, entry);
-    tx.update(sessionRef, { rsvpCount: FieldValue.increment(1) });
+    tx.update(sessionRef, {
+      rsvpCount: FieldValue.increment(1),
+      [`rsvpNama.${member.id}`]: { n: member.name, at: entry.at },
+    });
     return { alreadyIn: false, session };
   });
 }
@@ -321,9 +324,45 @@ export async function leaveSession(sessionId: string, memberId: string) {
       throw new HttpError(409, "Kehadiranmu sudah tercatat, tidak bisa dibatalkan.");
     }
     tx.delete(rsvpRef);
-    tx.update(sessionRef, { rsvpCount: FieldValue.increment(-1) });
+    tx.update(sessionRef, {
+      rsvpCount: FieldValue.increment(-1),
+      [`rsvpNama.${memberId}`]: FieldValue.delete(),
+    });
     return { removed: true };
   });
+}
+
+/**
+ * Daftar nama yang ngelist, disimpan juga di dokumen sesi (field rsvpNama)
+ * supaya link jadwal cukup membaca dokumen sesinya saja — bukan tiap dokumen
+ * rsvp satu per satu. Sesi lama yang belum punya field ini diisi sekali (backfill).
+ */
+export type NamaNgelist = Record<string, { n: string; at: string }>;
+
+export async function namaNgelist(
+  doc: FirebaseFirestore.QueryDocumentSnapshot | FirebaseFirestore.DocumentSnapshot
+): Promise<NamaNgelist> {
+  if (doc.get("rsvpNamaLengkap") === true) return (doc.get("rsvpNama") as NamaNgelist) ?? {};
+  const db = adminDb();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(doc.ref);
+    if (snap.get("rsvpNamaLengkap") === true) return (snap.get("rsvpNama") as NamaNgelist) ?? {};
+    const rsvp = await tx.get(doc.ref.collection("rsvp"));
+    const peta: NamaNgelist = {};
+    for (const d of rsvp.docs) {
+      const r = d.data() as RsvpEntry;
+      peta[d.id] = { n: r.name, at: r.at };
+    }
+    tx.update(doc.ref, { rsvpNama: peta, rsvpNamaLengkap: true });
+    return peta;
+  });
+}
+
+/** Nama-nama yang ngelist, urut waktu ngelist. */
+export function urutNama(peta: NamaNgelist): string[] {
+  return Object.values(peta)
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map((x) => x.n);
 }
 
 export async function listRsvp(sessionId: string): Promise<RsvpEntry[]> {
@@ -354,7 +393,7 @@ export async function recordAttendance(opts: {
   const rsvpRef = sessionRef.collection("rsvp").doc(opts.memberId);
 
   const wo = await opsiWaktu();
-  return db.runTransaction(async (tx) => {
+  const hasil = await db.runTransaction(async (tx) => {
     const [sessionSnap, memberSnap, recordSnap, rsvpSnap] = await Promise.all([
       tx.get(sessionRef),
       tx.get(memberRef),
@@ -428,7 +467,10 @@ export async function recordAttendance(opts: {
         at: now,
         attended: true,
       });
-      tx.update(sessionRef, { rsvpCount: FieldValue.increment(1) });
+      tx.update(sessionRef, {
+        rsvpCount: FieldValue.increment(1),
+        [`rsvpNama.${member.id}`]: { n: member.name, at: now },
+      });
     }
     tx.update(memberRef, {
       status: "member",
@@ -439,53 +481,62 @@ export async function recordAttendance(opts: {
 
     return { record, alreadyIn: false, promoted };
   });
+  // Status calon → member berubah: indeks nama perlu dibangun ulang.
+  if (hasil.promoted) await resetIndeksNama();
+  return hasil;
 }
 
 /**
  * Indeks nama untuk pencarian di halaman "ngelist".
  *
- * Firestore tidak punya pencarian "mengandung kata", jadi daftar nama dibaca
- * lalu disaring di memori. Supaya tiap ketikan tidak membaca ratusan dokumen,
- * hasilnya ditahan sebentar di memori server.
+ * Firestore tidak punya pencarian "mengandung kata", jadi daftar nama disaring
+ * di memori. Supaya hemat kuota, semua nama disimpan dalam SATU dokumen
+ * ringkasan (meta/indeksNama): sekali cari cukup 1 baca, bukan ratusan.
+ * Dokumen itu dihapus tiap ada perubahan data member (resetIndeksNama), lalu
+ * dibangun ulang sekali saat pencarian berikutnya.
  */
-const INDEKS_UMUR_MS = 300_000;
+const INDEKS_MEMORI_MS = 60_000;
 type BarisIndeks = {
   id: string;
   name: string;
   status: MemberStatus;
   verifikasi: Verifikasi;
   catatan: string;
-  kembar: boolean;
+  /** Member yang link grup WA Member-nya belum dikirim (untuk ringkasan dashboard). */
+  grupBelum?: boolean;
 };
 let indeksNama: { at: number; data: BarisIndeks[] } | null = null;
 
-/** Kunci pembanding nama: huruf kecil, spasi ganda dirapikan. */
-export function kunciNama(nama: string) {
-  return nama.trim().toLowerCase().replace(/\s+/g, " ");
+function refIndeksNama() {
+  return adminDb().collection("meta").doc("indeksNama");
 }
 
-async function bacaIndeksNama() {
-  const now = Date.now();
-  if (!indeksNama || now - indeksNama.at > INDEKS_UMUR_MS) {
-    const snap = await adminDb()
-      .collection("members")
-      .select("name", "status", "verifikasi", "verifikasiCatatan", "deletedAt")
-      .get();
-    const data = snap.docs.filter((d) => !d.get("deletedAt")).map((d) => ({
+async function bangunIndeksNama(): Promise<BarisIndeks[]> {
+  const snap = await adminDb()
+    .collection("members")
+    .select("name", "status", "verifikasi", "verifikasiCatatan", "deletedAt", "grupMemberDikirimAt")
+    .get();
+  const data: BarisIndeks[] = snap.docs
+    .filter((d) => !d.get("deletedAt"))
+    .map((d) => ({
       id: d.id,
       name: String(d.get("name") ?? ""),
       status: (d.get("status") as MemberStatus) ?? "calon",
       verifikasi: bacaVerifikasi(d.get("verifikasi")),
       catatan: String(d.get("verifikasiCatatan") ?? ""),
+      grupBelum: d.get("status") === "member" && !d.get("grupMemberDikirimAt"),
     }));
-    const jumlah = new Map<string, number>();
-    for (const m of data) jumlah.set(kunciNama(m.name), (jumlah.get(kunciNama(m.name)) ?? 0) + 1);
-    indeksNama = {
-      at: now,
-      data: data.map((m) => ({ ...m, kembar: (jumlah.get(kunciNama(m.name)) ?? 0) > 1 })),
-    };
-  }
-  return indeksNama.data;
+  await refIndeksNama().set({ items: data, builtAt: new Date().toISOString() });
+  return data;
+}
+
+async function bacaIndeksNama(): Promise<BarisIndeks[]> {
+  const now = Date.now();
+  if (indeksNama && now - indeksNama.at < INDEKS_MEMORI_MS) return indeksNama.data;
+  const doc = await refIndeksNama().get();
+  const data = doc.exists ? ((doc.get("items") as BarisIndeks[]) ?? []) : await bangunIndeksNama();
+  indeksNama = { at: now, data };
+  return data;
 }
 
 export async function cariNama(q: string, batas = 12) {
@@ -493,12 +544,33 @@ export async function cariNama(q: string, batas = 12) {
   return (await bacaIndeksNama())
     .filter((m) => m.name.toLowerCase().includes(kunci))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, batas);
+    .slice(0, batas)
+    .map(({ id, name, status, verifikasi, catatan }) => ({ id, name, status, verifikasi, catatan }));
 }
 
-/** Dipanggil setelah ada member baru supaya indeks tidak basi. */
-export function resetIndeksNama() {
+/** Angka ringkasan dashboard admin dari indeks nama (1 baca, bukan ratusan). */
+export async function ringkasanMember() {
+  const data = await bacaIndeksNama();
+  return {
+    member: data.filter((m) => m.status === "member").length,
+    calon: data.filter((m) => m.status === "calon").length,
+    menunggu: data.filter((m) => m.verifikasi === "menunggu").length,
+    grupBelum: data.filter((m) => m.grupBelum).length,
+  };
+}
+
+/**
+ * Dipanggil setelah data member berubah (daftar baru, verifikasi, hapus, naik
+ * status) supaya indeks tidak basi. Cukup 1 tulis; pembangunan ulang ditunda
+ * sampai ada yang mencari, jadi beberapa perubahan beruntun = 1 kali bangun ulang.
+ */
+export async function resetIndeksNama() {
   indeksNama = null;
+  try {
+    await refIndeksNama().delete();
+  } catch {
+    // Gagal hapus bukan masalah besar: paling lama indeks basi sampai reset berikutnya.
+  }
 }
 
 export function scheduleFromDoc(

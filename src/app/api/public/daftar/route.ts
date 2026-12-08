@@ -80,7 +80,7 @@ export async function POST(req: Request) {
       source: teks(body.source) || "web",
     });
 
-    resetIndeksNama();
+    await resetIndeksNama();
 
     return withCors(
       req,

@@ -8,8 +8,18 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
+    const url = new URL(req.url);
+    // Halaman Verifikasi cukup mengambil yang belum disetujui (hemat kuota baca).
+    if (url.searchParams.get("verifikasi") === "perlu") {
+      const snap = await adminDb()
+        .collection("members")
+        .where("verifikasi", "in", ["menunggu", "ditunda", "ditolak"])
+        .get();
+      const members = snap.docs.map(memberFromDoc).filter((m) => !m.deletedAt);
+      return Response.json({ members });
+    }
     const snap = await adminDb().collection("members").orderBy("name").get();
-    const dihapus = new URL(req.url).searchParams.get("dihapus") === "1";
+    const dihapus = url.searchParams.get("dihapus") === "1";
     const members = snap.docs.map(memberFromDoc).filter((m) => Boolean(m.deletedAt) === dihapus);
     return Response.json({ members });
   } catch (err) {
@@ -51,7 +61,7 @@ export async function POST(req: Request) {
       createdAt: now,
     };
     const ref = await adminDb().collection("members").add(doc);
-    resetIndeksNama();
+    await resetIndeksNama();
     return Response.json({ member: { id: ref.id, ...doc } }, { status: 201 });
   } catch (err) {
     return errorResponse(err);

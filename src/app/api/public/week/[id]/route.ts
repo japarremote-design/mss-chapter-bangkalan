@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
-import { listRsvp, sessionFromDoc, weekFromDoc } from "@/lib/data";
+import { namaNgelist, sessionFromDoc, urutNama, weekFromDoc } from "@/lib/data";
 import { verifyLinkToken } from "@/lib/token";
 import { cekWaktuPresensi, teksJendela } from "@/lib/waktu";
 import { opsiWaktu } from "@/lib/settings";
@@ -25,6 +25,7 @@ export async function GET(req: Request, { params }: Ctx) {
     if (!weekSnap.exists) throw new HttpError(404, "Jadwal tidak ditemukan.");
 
     const week = weekFromDoc(weekSnap);
+    const docById = new Map(sessionSnap.docs.map((d) => [d.id, d]));
     const urut = sessionSnap.docs
       .map(sessionFromDoc)
       .filter((s) => !s.deletedAt)
@@ -52,7 +53,7 @@ export async function GET(req: Request, { params }: Ctx) {
           })(),
         absen: teksJendela(s.date, s.startTime ?? "", wo),
         // Daftar nama sengaja ditampilkan, meniru kebiasaan list di grup WhatsApp.
-        names: (await listRsvp(s.id)).map((r) => r.name),
+        names: urutNama(await namaNgelist(docById.get(s.id)!)),
       }))
     );
 

@@ -69,7 +69,7 @@ function Detail() {
 
   useEffect(() => {
     load();
-    const t = setInterval(tick, 10_000);
+    const t = setInterval(tick, 15_000);
     const onVis = () => {
       if (!document.hidden) tick();
     };

@@ -87,7 +87,7 @@ function Verifikasi() {
 
   useEffect(() => {
     if (!user) return;
-    api<{ members: Member[] }>("/api/admin/members")
+    api<{ members: Member[] }>("/api/admin/members?verifikasi=perlu")
       .then((d) => setMembers(d.members))
       .catch((e) => setError(e.message))
       .finally(() => setMemuat(false));

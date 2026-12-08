@@ -43,7 +43,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       verifikasiAt: new Date().toISOString(),
       verifikasiBy: admin.email,
     });
-    resetIndeksNama();
+    await resetIndeksNama();
 
     return Response.json({ member: memberFromDoc(await ref.get()) });
   } catch (err) {
