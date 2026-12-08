@@ -150,7 +150,7 @@ function Verifikasi() {
         <div className="space-y-3">
           <h2 className="text-sm font-semibold">Ditunda / tidak lolos ({tertahan.length})</h2>
           {tertahan.map((m) => (
-            <Kartu key={m.id} m={m} api={api} onSelesai={perbarui} onError={setError} ringkas />
+            <Kartu key={m.id} m={m} api={api} onSelesai={perbarui} onError={setError} />
           ))}
         </div>
       )}
@@ -165,15 +165,14 @@ function Kartu({
   api,
   onSelesai,
   onError,
-  ringkas = false,
 }: {
   m: Member;
   api: ApiFn;
   onSelesai: (m: Member) => void;
   onError: (s: string) => void;
-  ringkas?: boolean;
 }) {
-  const [buka, setBuka] = useState(!ringkas);
+  const [buka, setBuka] = useState(false);
+  const adaRisiko = perluPerhatian(m.healthNotes) || perluPerhatian(m.waterTrauma);
   const [catatan, setCatatan] = useState(m.verifikasiCatatan ?? "");
   const [busy, setBusy] = useState(false);
 
@@ -208,14 +207,22 @@ function Kartu({
   return (
     <div className="panel p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0">
-          <p className="font-bold">{m.name}</p>
+        <button onClick={() => setBuka(!buka)} className="min-w-0 text-left hover:text-[var(--accent)]">
+          <p className="font-bold">
+            {buka ? "▾ " : "▸ "}
+            {m.name}
+          </p>
           <p className="text-xs text-[var(--muted)]">
             {m.code}
             {m.age ? ` · ${m.age} th` : ""}
             {m.address ? ` · ${m.address}` : ""}
           </p>
-        </div>
+        </button>
+        {adaRisiko && (
+          <span className="badge bg-red-100 text-red-700" title="Ada isian riwayat penyakit / trauma air">
+            ⚠ CEK KESEHATAN
+          </span>
+        )}
         <span
           className={`badge ml-auto ${
             m.verifikasi === "menunggu" ? "badge-calon" : "badge-member"
@@ -223,11 +230,6 @@ function Kartu({
         >
           {LABEL[m.verifikasi]}
         </span>
-        {ringkas && (
-          <button onClick={() => setBuka(!buka)} className="btn btn-ghost px-3 py-1 text-xs">
-            {buka ? "Tutup" : "Tinjau ulang"}
-          </button>
-        )}
       </div>
 
       {m.verifikasiCatatan && !buka && (

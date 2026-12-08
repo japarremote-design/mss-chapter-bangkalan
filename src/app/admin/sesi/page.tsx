@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { useGrupWa } from "@/components/useGrupWa";
-import type { TrainingSession, Week } from "@/lib/types";
+import type { AttendanceRecord, RsvpEntry, TrainingSession, Week } from "@/lib/types";
 
 export default function SesiPage() {
   return (
@@ -91,6 +91,7 @@ function Sesi() {
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState("");
   const [info, setInfo] = useState("");
+  const [buka, setBuka] = useState("");
   const grup = useGrupWa();
 
   useEffect(() => setOrigin(window.location.origin), []);
@@ -369,12 +370,17 @@ function Sesi() {
 
             <ul className="divide-y divide-[var(--line)]">
               {w.sessions.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                <li key={s.id} className="py-2.5">
+                  <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0">
-                    <Link href={`/admin/sesi/${s.id}`} className="font-medium">
+                    <button
+                      onClick={() => setBuka(buka === s.id ? "" : s.id)}
+                      className="text-left font-medium hover:text-[var(--accent)]"
+                    >
+                      {buka === s.id ? "▾ " : "▸ "}
                       {tanggalIndo(s.date)}
                       {s.startTime ? ` · ${s.startTime}` : ""}
-                    </Link>
+                    </button>
                     <p className="text-xs text-[var(--muted)]">
                       {s.location || s.title}
                       {s.coaches.length > 0 ? ` · ${s.coaches.join(" + ")}` : ""}
@@ -390,6 +396,8 @@ function Sesi() {
                   <Link href={`/admin/sesi/${s.id}`} className="btn btn-primary px-3 py-1 text-xs">
                     Layar QR
                   </Link>
+                  </div>
+                  {buka === s.id && <SesiRinci s={s} api={api} />}
                 </li>
               ))}
             </ul>
@@ -401,6 +409,91 @@ function Sesi() {
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+type ApiFn = ReturnType<typeof useAdmin>["api"];
+
+/** Rincian satu sesi yang muncul saat tanggalnya diklik (daftar ngelist & hadir). */
+function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
+  const [data, setData] = useState<{ rsvp: RsvpEntry[]; attendance: AttendanceRecord[] } | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<{ rsvp: RsvpEntry[]; attendance: AttendanceRecord[] }>(`/api/admin/sessions/${s.id}`)
+      .then((d) => setData({ rsvp: d.rsvp, attendance: d.attendance }))
+      .catch((e) => setError(e.message));
+  }, [s.id, api]);
+
+  const hadirIds = new Set((data?.attendance ?? []).map((a) => a.memberId));
+  const rsvpIds = new Set((data?.rsvp ?? []).map((r) => r.memberId));
+  const tanpaList = (data?.attendance ?? []).filter((a) => !rsvpIds.has(a.memberId));
+
+  return (
+    <div className="mt-2 rounded-xl bg-[var(--accent-soft)]/40 p-3 text-sm">
+      <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        <RinciBaris label="Kegiatan" value={s.title} />
+        <RinciBaris label="Kolam" value={s.location} />
+        <RinciBaris label="Relawan pelatih" value={s.coaches.join(" + ")} />
+        <RinciBaris label="HTM" value={s.fee} />
+        <RinciBaris label="Kuota" value={s.quota > 0 ? `${s.rsvpCount}/${s.quota} terisi` : "Tanpa batas"} />
+        <RinciBaris label="Presensi" value={s.open ? "Dibuka" : "Ditutup"} />
+      </dl>
+
+      {error && <p className="mt-2 text-xs text-[var(--danger)]">{error}</p>}
+      {!data && !error && <p className="mt-3 text-xs text-[var(--muted)]">Memuat daftar peserta…</p>}
+
+      {data && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+              Ngelist ({data.rsvp.length})
+            </p>
+            {data.rsvp.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">Belum ada yang ngelist.</p>
+            ) : (
+              <ol className="list-decimal space-y-0.5 pl-5">
+                {data.rsvp.map((r) => (
+                  <li key={r.memberId}>
+                    {r.name}{" "}
+                    <span className={`badge ${r.status === "member" ? "badge-member" : "badge-calon"}`}>
+                      {r.status === "member" ? "MEMBER" : "CALON"}
+                    </span>
+                    {hadirIds.has(r.memberId) && <span className="ml-1 text-xs text-green-700">✓ hadir</span>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+              Hadir tanpa ngelist ({tanpaList.length})
+            </p>
+            {tanpaList.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">—</p>
+            ) : (
+              <ul className="space-y-0.5">
+                {tanpaList.map((a) => (
+                  <li key={a.memberId}>
+                    {a.name}
+                    {a.peran === "pelatih" && <span className="ml-1 text-xs text-[var(--muted)]">(relawan pelatih)</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RinciBaris({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="w-32 shrink-0 text-xs text-[var(--muted)]">{label}</dt>
+      <dd className="text-sm">{value?.trim() || "—"}</dd>
     </div>
   );
 }
