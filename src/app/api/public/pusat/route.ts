@@ -3,6 +3,7 @@ import { errorResponse, HttpError } from "@/lib/auth";
 import { memberFromDoc } from "@/lib/data";
 import { buildPrefillUrl, getPusatConfig, isianKurang } from "@/lib/pusat";
 import { verifyLinkToken } from "@/lib/token";
+import { bacaJson } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
 /** Simpan data tambahan, lalu kembalikan URL formulir pusat yang sudah terisi. */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await bacaJson(req);
     const memberId = String(body.memberId ?? "");
     const member = await ambilMember(memberId, String(body.token ?? ""));
 

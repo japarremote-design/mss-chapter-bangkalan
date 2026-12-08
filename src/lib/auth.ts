@@ -41,6 +41,10 @@ export function errorResponse(err: unknown) {
   if (err instanceof HttpError) {
     return Response.json({ error: err.message }, { status: err.status });
   }
+  // Body JSON rusak (mis. dari req.json()) → 400, bukan 500.
+  if (err instanceof SyntaxError) {
+    return Response.json({ error: "Data yang dikirim tidak valid." }, { status: 400 });
+  }
   // Detail error internal (Firestore, dll.) hanya dicatat di log server, tidak dikirim ke browser.
   console.error(err);
   return Response.json({ error: "Terjadi kesalahan di server. Coba lagi sebentar lagi." }, { status: 500 });

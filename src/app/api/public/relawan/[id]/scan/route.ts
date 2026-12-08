@@ -8,6 +8,7 @@ import {
   recordAttendancePelatih,
 } from "@/lib/data";
 import { verifyLinkToken } from "@/lib/token";
+import { bacaJson } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const { id: sessionId } = await params;
-    const body = await req.json();
+    const body = await bacaJson(req);
     if (!verifyLinkToken(sessionId, String(body.k ?? ""))) {
       throw new HttpError(401, "Link relawan pelatih tidak valid.");
     }

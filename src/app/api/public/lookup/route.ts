@@ -1,6 +1,7 @@
 import { errorResponse, HttpError } from "@/lib/auth";
 import { listRsvp } from "@/lib/data";
 import { verifyToken } from "@/lib/token";
+import { bacaJson } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await bacaJson(req);
     const sessionId = String(body.sessionId ?? "");
     const token = String(body.token ?? "");
     const q = String(body.q ?? "").trim().toLowerCase();

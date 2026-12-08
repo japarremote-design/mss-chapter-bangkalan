@@ -595,12 +595,13 @@ async function bangunIndeksNama(): Promise<BarisIndeks[]> {
     .filter((d) => !d.get("deletedAt"))
     .map((d) => ({
       id: d.id,
-      name: String(d.get("name") ?? ""),
+      // Dipotong supaya dokumen ringkasan tidak bisa membengkak lewat batas 1 MB.
+      name: String(d.get("name") ?? "").slice(0, 100),
       status: (d.get("status") as MemberStatus) ?? "calon",
       verifikasi: bacaVerifikasi(d.get("verifikasi")),
-      catatan: String(d.get("verifikasiCatatan") ?? ""),
-      code: String(d.get("code") ?? ""),
-      phone: String(d.get("phone") ?? ""),
+      catatan: String(d.get("verifikasiCatatan") ?? "").slice(0, 300),
+      code: String(d.get("code") ?? "").slice(0, 20),
+      phone: String(d.get("phone") ?? "").slice(0, 25),
       grupBelum: d.get("status") === "member" && !d.get("grupMemberDikirimAt"),
     }));
   await refIndeksNama().set({ items: data, builtAt: new Date().toISOString() });

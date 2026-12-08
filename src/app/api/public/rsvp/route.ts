@@ -2,17 +2,11 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { bacaVerifikasi, cariNama, joinSession, leaveSession, namaNgelist } from "@/lib/data";
 import { buktiMember, verifyBuktiMember, verifyLinkToken } from "@/lib/token";
+import { bacaJson, type CatatanCoba, masihDiblokir, tambahSalah } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * Batas salah ketik 4 digit WA per member (per instance server, sekadar rem
- * supaya tidak ditebak beruntun).
- */
-const salahKonfirmasi = new Map<string, { n: number; sampai: number }>();
-const MAKS_SALAH = 5;
-const JEDA_SALAH_MS = 15 * 60_000;
 
 function digitWa(phone: string) {
   return phone.replace(/\D/g, "");
@@ -36,7 +30,7 @@ async function assertSessionInWeek(sessionId: string, weekId: string) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await bacaJson(req);
     const weekId = await guard(body);
     const action = String(body.action ?? "");
 
@@ -54,9 +48,12 @@ export async function POST(req: Request) {
       if (!memberId) throw new HttpError(400, "Data tidak lengkap.");
       if (digit.length !== 4) throw new HttpError(400, "Ketik 4 digit terakhir nomor WhatsApp-mu.");
 
+      // Batas salah ketik disimpan di database supaya berlaku di semua server.
       const now = Date.now();
-      const catat = salahKonfirmasi.get(memberId);
-      if (catat && catat.n >= MAKS_SALAH && now < catat.sampai) {
+      const refCoba = adminDb().collection("batasCoba").doc(`wa4-${memberId}`);
+      const cobaSnap = await refCoba.get();
+      const catat = cobaSnap.exists ? (cobaSnap.data() as CatatanCoba) : null;
+      if (masihDiblokir(catat, now)) {
         throw new HttpError(429, "Terlalu banyak percobaan. Coba lagi 15 menit lagi, atau hubungi relawan pelatih.");
       }
 
@@ -67,14 +64,13 @@ export async function POST(req: Request) {
         throw new HttpError(409, "Nomor WhatsApp-mu belum terdata. Hubungi relawan pelatih atau admin untuk dibantu.");
       }
       if (wa.slice(-4) !== digit) {
-        const baru = catat && now < catat.sampai ? catat.n + 1 : 1;
-        salahKonfirmasi.set(memberId, { n: baru, sampai: now + JEDA_SALAH_MS });
+        await refCoba.set(tambahSalah(catat, now));
         throw new HttpError(
           403,
           "4 digit tidak cocok. Pastikan nama yang kamu pilih benar-benar namamu — mirip saja belum tentu sama."
         );
       }
-      salahKonfirmasi.delete(memberId);
+      if (cobaSnap.exists) await refCoba.delete();
       return Response.json({
         ok: true,
         bukti: buktiMember(memberId),

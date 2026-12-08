@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { sessionFromDoc } from "@/lib/data";
 import { verifyLinkToken } from "@/lib/token";
+import { bacaJson } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const MAKS_KUOTA = 500;
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body = await bacaJson(req);
     if (!verifyLinkToken(id, String(body.k ?? ""))) {
       throw new HttpError(401, "Link relawan pelatih tidak valid.");
     }

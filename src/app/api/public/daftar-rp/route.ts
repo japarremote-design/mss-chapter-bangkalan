@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { createUniqueCodePelatih } from "@/lib/data";
 import { preflight, withCors } from "@/lib/cors";
+import { bacaJson, batasiIp, kenaJebakan } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,10 @@ const teks = (v: unknown) => String(v ?? "").trim();
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await bacaJson(req);
+    // Anti-spam: batas kiriman per perangkat & jebakan bot (field tersembunyi).
+    batasiIp(req, "daftar-rp");
+    if (kenaJebakan(body)) return Response.json({ success: true, ok: true, message: "Terima kasih." });
 
     const name = teks(body.name);
     const phone = teks(body.phone);

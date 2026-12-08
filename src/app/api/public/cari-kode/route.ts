@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/firebaseAdmin";
 import { errorResponse, HttpError } from "@/lib/auth";
+import { bacaJson } from "@/lib/validasi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await bacaJson(req);
     const name = String(body.name ?? "").trim().toLowerCase();
     const phone = String(body.phone ?? "").trim();
     if (phone.replace(/\D/g, "").length < 8) {

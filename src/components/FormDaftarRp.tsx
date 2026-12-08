@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Qr } from "./Qr";
+import { JebakanBot, nilaiJebakan } from "@/components/JebakanBot";
 
 type Sukses = { code: string; name: string };
 
@@ -109,7 +110,7 @@ export function FormDaftarRp() {
       const res = await fetch("/api/public/daftar-rp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, tft }),
+        body: JSON.stringify({ ...form, tft, situs_web: nilaiJebakan() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? data.message ?? "Gagal menyimpan data.");
@@ -144,7 +145,8 @@ export function FormDaftarRp() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="space-y-5 p-5">
+      <form onSubmit={submit} className="relative space-y-5 p-5">
+        <JebakanBot />
         {error && (
           <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}

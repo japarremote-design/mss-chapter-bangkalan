@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ADMIN_CONTACTS, waLink } from "@/lib/config";
 import { useGrupWa } from "./useGrupWa";
 import { Qr } from "./Qr";
+import { JebakanBot, nilaiJebakan } from "@/components/JebakanBot";
 
 type Sukses = { code: string; name: string; adminPhone: string };
 
@@ -150,7 +151,7 @@ export function FormDaftar() {
       const res = await fetch("/api/public/daftar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, source: "web" }),
+        body: JSON.stringify({ ...form, source: "web", situs_web: nilaiJebakan() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? data.message ?? "Gagal mendaftar.");
@@ -203,7 +204,8 @@ export function FormDaftar() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="space-y-5 p-5">
+      <form onSubmit={submit} className="relative space-y-5 p-5">
+        <JebakanBot />
         {error && (
           <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
