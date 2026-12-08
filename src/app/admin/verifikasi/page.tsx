@@ -6,6 +6,7 @@ import { useAdmin } from "@/components/useAdmin";
 import { waLink } from "@/lib/config";
 import type { Member, Verifikasi } from "@/lib/types";
 import { NomorWa } from "@/components/NomorWa";
+import { toast } from "@/components/Notif";
 
 export default function VerifikasiPage() {
   return (
@@ -187,6 +188,16 @@ function Kartu({
       });
       onSelesai(d.member);
       setBuka(false);
+      toast(
+        verifikasi === "disetujui"
+          ? `${m.name} disetujui ✓`
+          : verifikasi === "ditunda"
+            ? `${m.name} ditunda`
+            : verifikasi === "ditolak"
+              ? `${m.name} ditandai tidak lolos`
+              : `Status ${m.name} diperbarui`,
+        verifikasi === "ditolak" ? "info" : "sukses"
+      );
     } catch (err) {
       onError((err as Error).message);
     } finally {

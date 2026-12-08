@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { toast } from "@/components/Notif";
 
 type Sesi = {
   id: string;
@@ -204,6 +205,7 @@ function Ikut() {
     try {
       await post({ action: sudah ? "batal" : "ikut", sessionId: s.id, memberId: me.id, bukti: me.bukti });
       setJoined((prev) => (sudah ? prev.filter((x) => x !== s.id) : [...prev, s.id]));
+      toast(sudah ? "Kamu batal ikut sesi ini" : "Namamu sudah masuk daftar ✓", sudah ? "info" : "sukses");
       setSessions((prev) =>
         prev.map((x) =>
           x.id === s.id ? { ...x, rsvpCount: x.rsvpCount + (sudah ? -1 : 1) } : x
@@ -211,6 +213,7 @@ function Ikut() {
       );
     } catch (err) {
       setError((err as Error).message);
+      toast((err as Error).message, "gagal");
       muatSesi(true);
     } finally {
       setBusyId("");

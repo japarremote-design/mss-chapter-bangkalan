@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { Member, Pelatih, Schedule } from "@/lib/types";
 import { NomorWa } from "@/components/NomorWa";
+import { tanya, toast } from "@/components/Notif";
 
 export default function SampahPage() {
   return (
@@ -37,10 +38,11 @@ function Sampah() {
     if (user) muat();
   }, [user, muat]);
 
-  async function aksi(url: string, opts: RequestInit, setelah: () => void) {
+  async function aksi(url: string, opts: RequestInit, setelah: () => void, pesan?: string) {
     try {
       await api(url, opts);
       setelah();
+      if (pesan) toast(pesan);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -48,32 +50,50 @@ function Sampah() {
 
   const pulihkanMember = (m: Member) =>
     aksi(`/api/admin/members/${m.id}`, { method: "PATCH", body: JSON.stringify({ pulihkan: true }) }, () =>
-      setMembers((p) => p.filter((x) => x.id !== m.id))
+      setMembers((p) => p.filter((x) => x.id !== m.id)),
+      `${m.name} dipulihkan`
     );
-  const permanenMember = (m: Member) => {
-    if (!confirm(`HAPUS PERMANEN ${m.name}? Data tidak bisa dikembalikan lagi.`)) return;
-    aksi(`/api/admin/members/${m.id}?permanen=1`, { method: "DELETE" }, () =>
-      setMembers((p) => p.filter((x) => x.id !== m.id))
+  const permanen = (nama: string) =>
+    tanya(`${nama} akan dihapus permanen dan tidak bisa dikembalikan lagi.`, {
+      judul: "Hapus permanen?",
+      ya: "Hapus permanen",
+      bahaya: true,
+    });
+  const permanenMember = async (m: Member) => {
+    if (!(await permanen(m.name))) return;
+    aksi(
+      `/api/admin/members/${m.id}?permanen=1`,
+      { method: "DELETE" },
+      () => setMembers((p) => p.filter((x) => x.id !== m.id)),
+      `${m.name} dihapus permanen`
     );
   };
   const pulihkanPelatih = (p: Pelatih) =>
     aksi(`/api/admin/pelatih/${p.id}`, { method: "PATCH", body: JSON.stringify({ pulihkan: true }) }, () =>
-      setPelatih((x) => x.filter((y) => y.id !== p.id))
+      setPelatih((x) => x.filter((y) => y.id !== p.id)),
+      `${p.name} dipulihkan`
     );
-  const permanenPelatih = (p: Pelatih) => {
-    if (!confirm(`HAPUS PERMANEN ${p.name}? Data tidak bisa dikembalikan lagi.`)) return;
-    aksi(`/api/admin/pelatih/${p.id}?permanen=1`, { method: "DELETE" }, () =>
-      setPelatih((x) => x.filter((y) => y.id !== p.id))
+  const permanenPelatih = async (p: Pelatih) => {
+    if (!(await permanen(p.name))) return;
+    aksi(
+      `/api/admin/pelatih/${p.id}?permanen=1`,
+      { method: "DELETE" },
+      () => setPelatih((x) => x.filter((y) => y.id !== p.id)),
+      `${p.name} dihapus permanen`
     );
   };
   const pulihkanJadwal = (s: Schedule) =>
     aksi(`/api/admin/jadwal/${s.id}`, { method: "PATCH", body: JSON.stringify({ pulihkan: true }) }, () =>
-      setJadwal((p) => p.filter((x) => x.id !== s.id))
+      setJadwal((p) => p.filter((x) => x.id !== s.id)),
+      `Jadwal ${s.day} ${s.time} dipulihkan`
     );
-  const permanenJadwal = (s: Schedule) => {
-    if (!confirm(`HAPUS PERMANEN jadwal ${s.day} ${s.time}? Tidak bisa dikembalikan.`)) return;
-    aksi(`/api/admin/jadwal/${s.id}?permanen=1`, { method: "DELETE" }, () =>
-      setJadwal((p) => p.filter((x) => x.id !== s.id))
+  const permanenJadwal = async (s: Schedule) => {
+    if (!(await permanen(`Jadwal ${s.day} ${s.time}`))) return;
+    aksi(
+      `/api/admin/jadwal/${s.id}?permanen=1`,
+      { method: "DELETE" },
+      () => setJadwal((p) => p.filter((x) => x.id !== s.id)),
+      `Jadwal ${s.day} ${s.time} dihapus permanen`
     );
   };
 

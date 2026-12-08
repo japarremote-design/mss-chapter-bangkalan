@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { SITE } from "@/lib/config";
 import "./globals.css";
+import { NotifHost } from "@/components/Notif";
 
 /**
  * URL publik situs — dipakai untuk membuat URL absolut pada tag Open Graph.
@@ -77,7 +78,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body>{children}</body>
+      <body>
+        {children}
+        <NotifHost />
+      </body>
     </html>
   );
 }

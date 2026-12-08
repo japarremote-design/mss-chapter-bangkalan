@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { PusatConfig, PusatEntry } from "@/lib/types";
+import { tanya, toast } from "@/components/Notif";
 
 export default function PusatAdminPage() {
   return (
@@ -79,7 +80,14 @@ function Pusat() {
   }
 
   async function putus() {
-    if (!confirm("Putuskan sambungan ke formulir MSS Pusat?")) return;
+    if (
+      !(await tanya("Member tidak lagi diminta mengisi formulir MSS Pusat.", {
+        judul: "Putuskan sambungan?",
+        ya: "Ya, putuskan",
+        bahaya: true,
+      }))
+    )
+      return;
     try {
       await api("/api/admin/pusat", { method: "DELETE" });
       setFormUrl("");

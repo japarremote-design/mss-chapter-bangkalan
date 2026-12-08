@@ -6,6 +6,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import { useGrupWa } from "@/components/useGrupWa";
 import type { AttendanceRecord, Pelatih, RsvpEntry, TrainingSession, Week } from "@/lib/types";
+import { tanya, toast } from "@/components/Notif";
 
 export default function SesiPage() {
   return (
@@ -492,7 +493,14 @@ function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
   useEffect(() => muat(), [muat]);
 
   async function batalkan(r: RsvpEntry) {
-    if (!confirm(`Batalkan ${r.name} dari daftar ngelist sesi ini?`)) return;
+    if (
+      !(await tanya(`${r.name} dikeluarkan dari daftar ngelist sesi ini, dan slotnya bisa dipakai orang lain.`, {
+        judul: "Batalkan nama?",
+        ya: "Ya, batalkan",
+        bahaya: true,
+      }))
+    )
+      return;
     setError("");
     try {
       await api(`/api/admin/sessions/${s.id}/rsvp`, {
@@ -500,6 +508,7 @@ function SesiRinci({ s, api }: { s: TrainingSession; api: ApiFn }) {
         body: JSON.stringify({ memberId: r.memberId }),
       });
       muat();
+      toast(`${r.name} dibatalkan dari daftar`);
     } catch (e) {
       setError((e as Error).message);
     }

@@ -8,6 +8,7 @@ import { ImporMember } from "@/components/ImporMember";
 import type { Member, MemberStatus } from "@/lib/types";
 import { nomorWa } from "@/lib/config";
 import { NomorWa } from "@/components/NomorWa";
+import { tanya, toast } from "@/components/Notif";
 
 export default function MemberPage() {
   return (
@@ -190,6 +191,7 @@ function Member() {
         method: "PATCH",
       });
       setMembers((prev) => prev.map((x) => (x.id === m.id ? d.member : x)));
+      toast(`Link grup untuk ${m.name} ditandai sudah dikirim`);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -209,10 +211,18 @@ function Member() {
   }
 
   async function hapus(m: Member) {
-    if (!confirm(`Hapus ${m.name}? Datanya disembunyikan (masuk menu Sampah) dan bisa dipulihkan kapan saja.`)) return;
+    if (
+      !(await tanya(`Data ${m.name} disembunyikan (masuk menu Sampah) dan bisa dipulihkan kapan saja.`, {
+        judul: "Hapus member?",
+        ya: "Ya, hapus",
+        bahaya: true,
+      }))
+    )
+      return;
     try {
       await api(`/api/admin/members/${m.id}`, { method: "DELETE" });
       muat();
+      toast(`${m.name} dipindah ke Sampah`);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -251,11 +261,17 @@ function Member() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
-                if (!confirm("Tandai SUDAH LAPOR untuk semua member yang mengisi lewat form pendataan ulang?")) return;
+                if (
+                  !(await tanya("Semua member yang mengisi lewat form pendataan ulang akan ditandai SUDAH LAPOR.", {
+                    judul: "Tandai semua sudah lapor?",
+                    ya: "Ya, tandai",
+                  }))
+                )
+                  return;
                 try {
                   const d = await api<{ diperbarui: number }>("/api/admin/members/tandai-lapor", { method: "POST" });
                   muat();
-                  alert(`${d.diperbarui} member ditandai sudah lapor.`);
+                  toast(`${d.diperbarui} member ditandai sudah lapor`);
                 } catch (err) {
                   setError((err as Error).message);
                 }

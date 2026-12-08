@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { Schedule } from "@/lib/types";
+import { tanya, toast } from "@/components/Notif";
 
 export default function JadwalPage() {
   return (
@@ -63,10 +64,18 @@ function Jadwal() {
   }
 
   async function hapus(s: Schedule) {
-    if (!confirm(`Hapus jadwal ${s.day} ${s.time}? Disembunyikan dan bisa dipulihkan lewat menu Sampah.`)) return;
+    if (
+      !(await tanya(`Jadwal ${s.day} ${s.time} disembunyikan dan bisa dipulihkan lewat menu Sampah.`, {
+        judul: "Hapus jadwal?",
+        ya: "Ya, hapus",
+        bahaya: true,
+      }))
+    )
+      return;
     try {
       await api(`/api/admin/jadwal/${s.id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((x) => x.id !== s.id));
+      toast(`Jadwal ${s.day} ${s.time} dipindah ke Sampah`);
     } catch (err) {
       setError((err as Error).message);
     }

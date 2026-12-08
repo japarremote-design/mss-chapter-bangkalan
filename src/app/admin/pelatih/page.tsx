@@ -6,6 +6,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdmin } from "@/components/useAdmin";
 import type { Pelatih } from "@/lib/types";
 import { NomorWa } from "@/components/NomorWa";
+import { tanya, toast } from "@/components/Notif";
 
 export default function PelatihPage() {
   return (
@@ -46,10 +47,18 @@ function Daftar() {
   }, [items, q]);
 
   async function hapus(p: Pelatih) {
-    if (!confirm(`Hapus ${p.name}? Disembunyikan (masuk menu Sampah) dan bisa dipulihkan kapan saja.`)) return;
+    if (
+      !(await tanya(`${p.name} disembunyikan (masuk menu Sampah) dan bisa dipulihkan kapan saja.`, {
+        judul: "Hapus relawan?",
+        ya: "Ya, hapus",
+        bahaya: true,
+      }))
+    )
+      return;
     try {
       await api(`/api/admin/pelatih/${p.id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((x) => x.id !== p.id));
+      toast(`${p.name} dipindah ke Sampah`);
     } catch (err) {
       setError((err as Error).message);
     }

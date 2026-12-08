@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { Qr } from "@/components/Qr";
 import { useAdmin } from "@/components/useAdmin";
 import type { AttendanceRecord, RsvpEntry, TrainingSession } from "@/lib/types";
+import { tanya, toast } from "@/components/Notif";
 
 export default function SesiDetailPage() {
   return (
@@ -86,11 +87,19 @@ function Detail() {
   const [ubahPresensi, setUbahPresensi] = useState(false);
 
   async function aturPresensi(buka: boolean) {
-    if (!buka && !confirm("Tutup presensi sesi ini? Selama ditutup, tidak ada yang bisa dicatat hadir — baik scan QR peserta maupun lewat link relawan pelatih.")) return;
+    if (
+      !buka &&
+      !(await tanya(
+        "Selama ditutup, tidak ada yang bisa dicatat hadir — baik scan QR peserta maupun lewat link relawan pelatih.",
+        { judul: "Tutup presensi?", ya: "Ya, tutup", bahaya: true }
+      ))
+    )
+      return;
     setUbahPresensi(true);
     try {
       await api(`/api/admin/sessions/${id}`, { method: "PATCH", body: JSON.stringify({ open: buka }) });
       load();
+      toast(buka ? "Presensi dibuka" : "Presensi ditutup");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -99,15 +108,23 @@ function Detail() {
   }
 
   async function batalkanNama(r: RsvpEntry) {
-    if (!confirm(`Batalkan ${r.name} dari daftar ngelist sesi ini?`)) return;
+    if (
+      !(await tanya(`${r.name} dikeluarkan dari daftar ngelist sesi ini, dan slotnya bisa dipakai orang lain.`, {
+        judul: "Batalkan nama?",
+        ya: "Ya, batalkan",
+        bahaya: true,
+      }))
+    )
+      return;
     try {
       await api(`/api/admin/sessions/${id}/rsvp`, {
         method: "DELETE",
         body: JSON.stringify({ memberId: r.memberId }),
       });
       load();
+      toast(`${r.name} dibatalkan dari daftar`);
     } catch (e) {
-      alert((e as Error).message);
+      toast((e as Error).message, "gagal");
     }
   }
 
@@ -120,6 +137,7 @@ function Detail() {
       });
       setKuotaIsi("");
       setKuotaPesan("Kuota tersimpan.");
+      toast(Number(kuotaIsi) > 0 ? `Kuota diubah jadi ${Number(kuotaIsi)}` : "Kuota dibuat tanpa batas");
       load();
     } catch (e) {
       setKuotaPesan((e as Error).message);
