@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       return Response.json(
         await halamanMember({
           halaman: Number(url.searchParams.get("halaman")) || 1,
-          per: Number(url.searchParams.get("per")) || 25,
+          per: Number(url.searchParams.get("per")) || 20,
           q: url.searchParams.get("q") ?? "",
           filter: url.searchParams.get("filter") ?? "semua",
         })

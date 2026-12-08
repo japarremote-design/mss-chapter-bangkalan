@@ -36,7 +36,7 @@ function Member() {
   const [showPendataan, setShowPendataan] = useState(false);
   const [origin, setOrigin] = useState("");
   // Paging: hanya member di halaman ini yang dibaca dari database.
-  const PER = 25;
+  const PER = 20;
   const [halaman, setHalaman] = useState(1);
   const [total, setTotal] = useState(0);
   const [qCari, setQCari] = useState("");
