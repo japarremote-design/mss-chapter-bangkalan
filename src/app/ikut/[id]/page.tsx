@@ -95,6 +95,11 @@ function Ikut() {
 
   const muatSesi = useCallback((segar = false) => {
     // segar: lewati cache edge (setelah aksi sendiri, supaya nama langsung terlihat).
+    // Selama 2 menit setelah ikut/batal, buka-ulang halaman juga melewati cache,
+    // supaya tidak sempat tampil data lama.
+    try {
+      if (Number(localStorage.getItem(`mss-segar-${weekId}`) ?? 0) > Date.now()) segar = true;
+    } catch {}
     fetch(`/api/public/week/${weekId}?k=${encodeURIComponent(token)}${segar ? `&t=${Date.now()}` : ""}`)
       .then(async (r) => {
         const d = await r.json();
@@ -232,6 +237,9 @@ function Ikut() {
         })
       );
       // …lalu ambil data terbaru dari server (lewati cache).
+      try {
+        localStorage.setItem(`mss-segar-${weekId}`, String(Date.now() + 120_000));
+      } catch {}
       muatSesi(true);
     } catch (err) {
       setError((err as Error).message);
